@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid &amp; Asteroid Correlation Centre</title>
+<meta name="description" content="A live, extremely serious dashboard of the British electricity grid and the asteroids not hitting it.">
+<style>
+  :root{
+    --bg0:#040b1f; --bg1:#07153a; --panel:rgba(12,28,72,.55); --line:rgba(120,170,255,.22);
+    --ink:#dbe7ff; --dim:#7f95c9; --faint:#4a5f95;
+    --c1:#6ff7e8; --c2:#7aa8ff; --c3:#c28bff; --c4:#ff8fd0; --ok:#6ff7b0; --warn:#ffd36f;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace;
+    --sans:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{background:#040b1f}
+  html,body{margin:0}
+  body{background:radial-gradient(1200px 700px at 70% -10%,#12307a 0%,var(--bg1) 38%,var(--bg0) 100%) fixed;
+    color:var(--ink);font-family:var(--sans);min-height:100vh;overflow-x:hidden}
+  #flecks{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+  .wrap{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:22px 22px 70px}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;
+    border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:18px}
+  .kicker{font:600 11px/1 var(--mono);letter-spacing:.32em;color:var(--c1);text-transform:uppercase;margin:0 0 8px}
+  h1{margin:0;font-weight:650;font-size:clamp(22px,3.2vw,38px);letter-spacing:.01em;
+    background:linear-gradient(92deg,var(--c1),var(--c2) 35%,var(--c3) 65%,var(--c4));
+    -webkit-background-clip:text;background-clip:text;color:transparent;background-size:220% 100%;
+    animation:sheen 9s linear infinite}
+  @keyframes sheen{to{background-position:-220% 0}}
+  .sub{margin:6px 0 0;color:var(--dim);font-size:14px}
+  .hud{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font:500 12px/1 var(--mono);color:var(--dim)}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:7px 11px;background:rgba(8,20,56,.6);white-space:nowrap}
+  .pill b{color:var(--ink);font-weight:600}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:7px;
+    box-shadow:0 0 10px var(--ok);animation:pulse 2.2s ease-in-out infinite}
+  .dot.off{background:var(--warn);box-shadow:0 0 10px var(--warn)}
+  @keyframes pulse{50%{opacity:.35}}
+  .grid{display:grid;grid-template-columns:1.05fr 1fr;gap:18px}
+  @media (max-width:980px){.grid{grid-template-columns:1fr}}
+  .panel{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow:hidden}
+  .panel::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;
+    background:linear-gradient(90deg,transparent,var(--c1),var(--c3),var(--c4),transparent);opacity:.75}
+  .panel h2{margin:0 0 12px;font:600 11px/1 var(--mono);letter-spacing:.26em;text-transform:uppercase;color:var(--dim);
+    display:flex;justify-content:space-between;gap:10px}
+  .panel h2 span{color:var(--faint);letter-spacing:.12em}
+  .hero{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .big{font:650 clamp(54px,8vw,92px)/.95 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+    background:linear-gradient(180deg,#fff,var(--c1) 70%,var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .unit{font:500 13px/1.3 var(--mono);color:var(--dim)}
+  .tag{font:600 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;padding:6px 9px;border-radius:6px;
+    border:1px solid var(--line);color:var(--c1)}
+  .mix{margin-top:16px;display:grid;gap:7px}
+  .row{display:grid;grid-template-columns:86px 1fr 58px;align-items:center;gap:10px;font:500 12.5px/1 var(--mono)}
+  .row .name{color:var(--dim);text-transform:capitalize}
+  .row .val{text-align:right;font-variant-numeric:tabular-nums}
+  .bar{height:9px;border-radius:99px;background:rgba(120,170,255,.10);overflow:hidden}
+  .bar i{display:block;height:100%;width:0;border-radius:99px;transition:width 1.4s cubic-bezier(.2,.8,.2,1);
+    background:linear-gradient(90deg,var(--c2),var(--c1),var(--c3),var(--c4));background-size:300% 100%;animation:sheen 7s linear infinite}
+  svg.spark{width:100%;height:74px;margin-top:14px;display:block}
+  .cap{font:500 11px/1.5 var(--mono);color:var(--faint);margin-top:6px}
+  .radarwrap{display:grid;grid-template-columns:minmax(200px,250px) 1fr;gap:16px;align-items:center}
+  @media (max-width:620px){.radarwrap{grid-template-columns:1fr}}
+  canvas#radar{width:100%;aspect-ratio:1;display:block}
+  table{width:100%;border-collapse:collapse;font:500 12px/1.35 var(--mono)}
+  th{font-weight:600;color:var(--faint);text-align:left;letter-spacing:.1em;text-transform:uppercase;font-size:10px;padding:0 6px 7px 0}
+  td{padding:6px 6px 6px 0;border-top:1px solid rgba(120,170,255,.12);font-variant-numeric:tabular-nums;vertical-align:top}
+  td.n,th.n{text-align:right;white-space:nowrap}
+  .wide{grid-column:1/-1}
+  .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:4px}
+  .trio .v{font-size:26px}
+  canvas#scope{width:100%;height:120px;display:block;margin-top:12px}
+  .kpbars{display:flex;align-items:flex-end;gap:5px;height:54px;margin-top:14px}
+  .kpbars i{flex:1;border-radius:3px 3px 0 0;min-height:3px;background:linear-gradient(180deg,var(--c3),var(--c2))}
+  .late{color:var(--c4)} .ontime{color:var(--ok)}
+  canvas#flow{width:100%;height:300px;display:block}
+  canvas#wave{width:100%;height:70px;display:block;margin-top:10px}
+  .globewrap{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:16px;align-items:center}
+  @media (max-width:620px){.globewrap{grid-template-columns:1fr}}
+  canvas#globe{width:100%;aspect-ratio:1;display:block}
+  #log{font:500 12.5px/1.75 var(--mono);height:176px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+  #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:logIn .5s ease-out}
+  #log time{color:var(--faint);margin-right:10px} #log b{color:var(--c1);font-weight:600;margin-right:10px;display:inline-block;min-width:58px}
+  #log div:last-child::after{content:"\2588";margin-left:6px;color:var(--c1);animation:pulse 1s steps(2) infinite}
+  @keyframes logIn{from{opacity:0;transform:translateY(8px)}}
+  .next{color:var(--faint)}
+  .hose{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (max-width:760px){.hose{grid-template-columns:1fr}}
+  .hose .v{font:650 clamp(34px,4.6vw,56px)/1 var(--sans);font-variant-numeric:tabular-nums;
+    background:linear-gradient(180deg,#fff,var(--c1) 75%,var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hose .v small{font:500 13px/1 var(--mono);color:var(--dim);-webkit-text-fill-color:var(--dim);margin-left:8px}
+  canvas#rain{width:100%;height:230px;display:block;margin-top:12px;border-radius:10px;background:rgba(4,11,31,.55)}
+  #wikiFeed{font:500 12.5px/1.8 var(--mono);height:112px;overflow:hidden;margin-top:10px;display:flex;flex-direction:column;justify-content:flex-end}
+  #wikiFeed div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:logIn .35s ease-out}
+  #wikiFeed .plus{color:var(--ok)} #wikiFeed .minus{color:var(--c4)} #wikiFeed span{display:inline-block;min-width:70px;text-align:right;margin-right:12px}
+  #gal{position:relative;height:390px;border-radius:10px;overflow:hidden;background:#020617}
+  #gal img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 2.2s ease;animation:drift 26s ease-in-out infinite alternate}
+  #gal img.on{opacity:1}
+  @keyframes drift{from{transform:scale(1.02)}to{transform:scale(1.14) translate(-1.5%,-1%)}}
+  #galCap{position:absolute;left:0;right:0;bottom:0;padding:38px 14px 12px;font:500 12px/1.45 var(--mono);color:#dbe7ff;
+    background:linear-gradient(180deg,transparent,rgba(2,6,23,.88))}
+  #galCap b{display:block;font:600 14px/1.35 var(--sans);margin-bottom:2px}
+  .live{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  @media (max-width:980px){.live{grid-template-columns:repeat(2,1fr)}}
+  .live figure{margin:0}
+  .live .frame{aspect-ratio:1;border-radius:10px;overflow:hidden;background:#020617;border:1px solid var(--line);display:grid;place-items:center}
+  .live img{width:100%;height:100%;object-fit:cover;display:block}
+  .live figcaption{font:500 11.5px/1.5 var(--mono);color:var(--dim);margin-top:8px}
+  .live figcaption b{display:block;color:var(--ink);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+  .alien{display:grid;gap:16px}
+  .adswrap{display:grid;grid-template-columns:minmax(280px,520px) 1fr;gap:24px;align-items:center}
+  @media (max-width:980px){.adswrap{grid-template-columns:1fr}}
+  canvas#ads{width:100%;aspect-ratio:1;display:block}
+  .eq{font:500 15px/1.7 var(--mono);color:var(--c1);margin:10px 0 2px;white-space:nowrap;overflow-x:auto}
+  canvas#web{width:100%;height:560px;display:block;border-radius:10px;background:radial-gradient(900px 420px at 50% 50%,rgba(40,70,190,.22),rgba(2,6,23,.75))}
+  @media (max-width:760px){canvas#web{height:420px}}
+  .tw{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:20px;align-items:start}
+  @media (max-width:980px){.tw{grid-template-columns:1fr}}
+  .tw .temp{font:650 clamp(48px,6vw,76px)/1 var(--sans);font-variant-numeric:tabular-nums;
+    background:linear-gradient(180deg,#fff,var(--c4) 80%,var(--c3));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tw dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:12px 0 0;font:500 12.5px/1.4 var(--mono)}
+  .tw dt{color:var(--faint);text-transform:uppercase;letter-spacing:.1em;font-size:10.5px;padding-top:2px} .tw dd{margin:0;color:var(--ink)}
+  #trivia{min-height:150px;border-left:2px solid var(--c4);padding:4px 0 4px 16px}
+  #trivia p{margin:0;font-size:18px;line-height:1.45;color:var(--ink);animation:logIn .6s ease-out}
+  #trivia small{display:block;margin-top:10px;font:500 11px/1.4 var(--mono);color:var(--faint);letter-spacing:.14em;text-transform:uppercase}
+  .since{margin-top:12px;font-size:15.5px;line-height:1.55;color:var(--ink)} .since em{font-style:normal;color:var(--c1);font-variant-numeric:tabular-nums}
+  .small{font-size:15px!important;line-height:1.35!important}
+  .assess{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  @media (max-width:980px){.assess{grid-template-columns:repeat(2,1fr)}}
+  .stat .k{font:600 10px/1.3 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
+  .stat .v{font:650 30px/1.15 var(--sans);margin-top:6px;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .stat .d{font:500 12px/1.45 var(--mono);color:var(--dim);margin-top:4px}
+  .verdict{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:16px;line-height:1.5;color:var(--ink)}
+  .verdict em{font-style:normal;color:var(--c1)}
+  .nosig{color:var(--warn);font:500 13px/1.5 var(--mono)}
+  footer{margin-top:20px;font:500 11.5px/1.7 var(--mono);color:var(--faint)}
+  footer a{color:var(--dim)}
+  .ticker{position:fixed;left:0;right:0;bottom:0;z-index:2;border-top:1px solid var(--line);background:rgba(4,11,31,.86);
+    font:500 12px/34px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden}
+  .ticker div{display:inline-block;padding-left:100%;animation:tick 70s linear infinite}
+  @keyframes tick{to{transform:translateX(-100%)}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="flecks" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header>
+    <div>
+      <p class="kicker">Situation room &middot; Great Britain</p>
+      <h1>Grid &amp; Asteroid Correlation Centre</h1>
+      <p class="sub">Monitoring the electricity grid, and everything in the solar system that is currently not hitting it. Also the trains.</p>
+    </div>
+    <div class="hud">
+      <span class="pill"><span class="dot" id="dotGrid"></span>GRID <b id="stGrid">ACQUIRING</b></span>
+      <span class="pill"><span class="dot" id="dotNeo"></span>SKY <b id="stNeo">ACQUIRING</b></span>
+      <span class="pill"><span class="dot" id="dotSun"></span>SUN <b id="stSun">ACQUIRING</b></span>
+      <span class="pill"><span class="dot" id="dotQuake"></span>GROUND <b id="stQuake">ACQUIRING</b></span>
+      <span class="pill"><span class="dot" id="dotRail"></span>RAIL <b id="stRail">ACQUIRING</b></span>
+      <span class="pill"><span class="dot off" id="dotWire"></span>WIRE <b id="stWire">CONNECTING</b></span>
+      <span class="pill">UTC <b id="clock">--:--:--</b></span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="panel wide" aria-labelledby="hWeb">
+      <h2 id="hWeb">Correlation topology <span id="webStat">relationships detected: 0</span></h2>
+      <canvas id="web" width="2400" height="1120" role="img" aria-label="An animated web of glowing filaments joining every feed on this page to a central correlation engine. Each travelling speck is one real event. The connections themselves are decorative."></canvas>
+      <div class="cap">Every speck travelling inward is one real event: an edit, a transaction, a post, a reading. The filaments are decorative. No relationship between any two nodes has been found, and we have looked very hard.</div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hAds">
+      <h2 id="hAds">Holographic kettle conjecture <span>after Maldacena, without his consent</span></h2>
+      <div class="adswrap">
+        <canvas id="ads" width="1100" height="1100" role="img" aria-label="An animated cartoon of anti-de Sitter space as a Poincar&eacute; disc: a hyperbolic tessellation, a black hole at the centre, particles oscillating through the bulk, and geodesics joining the feeds on the boundary."></canvas>
+        <div>
+          <div class="assess" style="grid-template-columns:repeat(2,1fr)">
+            <div class="stat"><div class="k">Central charge c</div><div class="v" id="adsC">&ndash;</div><div class="d">Taken, with no justification whatever, to be the number of Wikipedia edits per second.</div></div>
+            <div class="stat"><div class="k">Horizon radius r<sub>+</sub></div><div class="v" id="adsR">&ndash;</div><div class="d">Set equal to the grid's carbon intensity in kg per kWh. Nobody asked for this.</div></div>
+            <div class="stat"><div class="k">Hawking temperature</div><div class="v" id="adsT">&ndash;</div><div class="d">T = r<sub>+</sub> / 2&pi;, in units where everything inconvenient equals one.</div></div>
+            <div class="stat"><div class="k">Black hole entropy</div><div class="v" id="adsS">&ndash;</div><div class="d">S = &pi; c r<sub>+</sub> / 3. It is the entropy of your kettle in no sense.</div></div>
+          </div>
+          <div class="eq">S(A) = (c/3) &middot; ln[ (2/&epsilon;) &middot; sin(&theta;/2) ]</div>
+          <table>
+            <thead><tr><th>Entanglement between the grid and</th><th class="n">Angle &theta;</th><th class="n">Entropy S</th></tr></thead>
+            <tbody id="adsRows"></tbody>
+          </table>
+          <div class="cap">The disc is a cartoon slice of anti-de Sitter space; the dashboard lives on its rim. Each bright arc is the shortest path through the interior between two feeds, and its length gives their entanglement entropy (Ryu and Takayanagi, 2006). The particles really would all swing back together: in this geometry every orbit has the same period. The formulae are the real ones, though the entropy one assumes there is no black hole in the way. Applying any of it to trains is our own contribution.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hHose">
+      <h2 id="hHose">The firehose <span>everything else happening right now</span></h2>
+      <div class="hose">
+        <div class="stat"><div class="k">Wikipedia edits</div><div class="v"><span id="wRate">&ndash;</span><small>per second</small></div><div class="d" id="wD">Connecting to every Wikipedia at once&hellip;</div></div>
+        <div class="stat"><div class="k">Bitcoin transactions</div><div class="v"><span id="bRate">&ndash;</span><small>per second</small></div><div class="d" id="bD">Connecting&hellip;</div></div>
+        <div class="stat"><div class="k">Bluesky posts</div><div class="v"><span id="sRate">&ndash;</span><small>per second</small></div><div class="d" id="sD">Connecting&hellip;</div></div>
+      </div>
+      <canvas id="rain" width="2400" height="460" role="img" aria-label="Live rain of events: each streak is one real Wikipedia edit, Bitcoin transaction or Bluesky post"></canvas>
+      <div id="wikiFeed" aria-live="off"></div>
+      <p class="since" id="since">Counting&hellip;</p>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hTW">
+      <h2 id="hTW">Royal Tunbridge Wells desk <span id="twWhen"></span></h2>
+      <div class="tw">
+        <div>
+          <div class="hero"><div class="temp" id="twTemp">&ndash;</div><div><div class="unit">&deg;C at the Pantiles</div><div style="margin-top:8px"><span class="tag" id="twSky">&ndash;</span></div></div></div>
+          <dl>
+            <dt>Feels like</dt><dd id="twFeels">&ndash;</dd>
+            <dt>Wind</dt><dd id="twWind">&ndash;</dd>
+            <dt>Cloud</dt><dd id="twCloud">&ndash;</dd>
+            <dt>Daylight</dt><dd id="twSun">&ndash;</dd>
+            <dt>Air</dt><dd id="twAir">&ndash;</dd>
+            <dt>Asteroid viewing</dt><dd id="twView">&ndash;</dd>
+          </dl>
+        </div>
+        <div>
+          <table>
+            <thead><tr><th>Due</th><th>From Tunbridge Wells to</th><th class="n">Plat</th><th class="n">Expected</th></tr></thead>
+            <tbody id="twRows"><tr><td colspan="4" class="nosig">Consulting platform 1&hellip;</td></tr></tbody>
+          </table>
+          <div class="cap" id="twCap">&nbsp;</div>
+        </div>
+        <div id="trivia" aria-live="off"><p>Retrieving local knowledge&hellip;</p></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="hGal">
+      <h2 id="hGal">The night sky <span>for morale</span></h2>
+      <div id="gal"><img id="galA" alt=""><img id="galB" alt=""><div id="galCap">Fetching the heavens&hellip;</div></div>
+    </section>
+
+    <section class="panel" aria-labelledby="hAlien">
+      <h2 id="hAlien">Alien watch <span>vigilance costs nothing</span></h2>
+      <div class="alien">
+        <div class="stat"><div class="k">Confirmed signals from another civilisation</div><div class="v">0</div><div class="d">As of this second. We are checking continuously, in the sense that we are not checking.</div></div>
+        <div class="stat"><div class="k">Days since the Wow! signal</div><div class="v" id="wow">&ndash;</div><div class="d">72 seconds of unexplained radio, Ohio, 15 August 1977. Nobody has called back.</div></div>
+        <div class="stat"><div class="k">Humans currently off the planet</div><div class="v" id="crew">&ndash;</div><div class="d" id="crewD">&nbsp;</div></div>
+        <div class="stat"><div class="k">Unidentified objects on today's radar</div><div class="v" id="ufo">&ndash;</div><div class="d" id="ufoD">&nbsp;</div></div>
+      </div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hLive">
+      <h2 id="hLive">Live from space <span>refreshed every ten minutes</span></h2>
+      <div class="live">
+        <figure><div class="frame"><img id="liveSun" alt="The Sun now, in extreme ultraviolet"></div><figcaption><b>The Sun, now</b>Extreme ultraviolet, NASA Solar Dynamics Observatory.</figcaption></figure>
+        <figure><div class="frame"><img id="liveCorona" alt="The Sun's outer corona now"></div><figcaption><b>The corona, now</b>The Sun is behind the disc. ESA/NASA SOHO.</figcaption></figure>
+        <figure><div class="frame"><img id="liveEarth" alt="The Earth now, from geostationary orbit"></div><figcaption><b>The Earth, now</b>Seen from NOAA's GOES-19 above the Americas. Britain is round the corner.</figcaption></figure>
+        <figure><div class="frame"><img id="liveAurora" alt="Aurora forecast for the northern hemisphere"></div><figcaption><b>Aurora forecast</b>Where the northern lights are likely in the next half hour. NOAA.</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="hGrid">
+      <h2 id="hGrid">Carbon intensity <span id="gridWhen"></span></h2>
+      <div class="hero">
+        <div class="big" id="ci">&ndash;</div>
+        <div><div class="unit">gCO<sub>2</sub> per kWh</div><div style="margin-top:8px"><span class="tag" id="ciIndex">&ndash;</span></div></div>
+      </div>
+      <svg class="spark" id="spark" viewBox="0 0 600 74" preserveAspectRatio="none" role="img" aria-label="Carbon intensity today"></svg>
+      <div class="cap" id="sparkCap">Today, half-hour by half-hour.</div>
+      <div class="mix" id="mix" aria-label="Generation mix"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="hSky">
+      <h2 id="hSky">Near-Earth objects today <span id="neoCount"></span></h2>
+      <div class="radarwrap">
+        <canvas id="radar" width="600" height="600" role="img" aria-label="Radar of today's near-Earth objects by miss distance"></canvas>
+        <div>
+          <table>
+            <thead><tr><th>Object</th><th class="n">Size</th><th class="n">Misses by</th><th class="n">km/s</th></tr></thead>
+            <tbody id="neoRows"><tr><td colspan="4" class="nosig">Scanning the sky&hellip;</td></tr></tbody>
+          </table>
+          <div class="cap">Rings on the radar: 1, 10 and 100 lunar distances. Earth is the dot in the middle. You are on it.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hFlow">
+      <h2 id="hFlow">Power flow <span>one dot per unit of national effort</span></h2>
+      <canvas id="flow" width="2400" height="600" role="img" aria-label="Animated flow of electricity from each fuel to the grid, in proportion to the live generation mix"></canvas>
+    </section>
+
+    <section class="panel" aria-labelledby="hFreq">
+      <h2 id="hFreq">Mains frequency <span id="freqWhen"></span></h2>
+      <div class="hero">
+        <div class="big" id="hz">&ndash;</div>
+        <div><div class="unit">hertz, target 50.000</div><div style="margin-top:8px"><span class="tag" id="hzDev" style="text-transform:none;letter-spacing:.08em">&ndash;</span></div></div>
+      </div>
+      <canvas id="wave" width="1200" height="140" aria-hidden="true"></canvas>
+      <canvas id="scope" width="1200" height="240" role="img" aria-label="Mains frequency over the last half hour"></canvas>
+      <div class="cap" id="scopeCap">The last half hour, one reading every fifteen seconds. The straight line is 50.</div>
+    </section>
+
+    <section class="panel" aria-labelledby="hSun">
+      <h2 id="hSun">Space weather <span>the only panel that could matter</span></h2>
+      <div class="trio">
+        <div class="stat"><div class="k">Planetary Kp</div><div class="v" id="kp">&ndash;</div><div class="d" id="kpD">&nbsp;</div></div>
+        <div class="stat"><div class="k">Solar X-rays</div><div class="v" id="xr">&ndash;</div><div class="d" id="xrD">&nbsp;</div></div>
+        <div class="stat"><div class="k">Sunspot number</div><div class="v" id="ssn">&ndash;</div><div class="d" id="ssnD">&nbsp;</div></div>
+      </div>
+      <div class="kpbars" id="kpBars" aria-hidden="true"></div>
+      <div class="cap">Kp over the last 24 hours, three hours a bar. A geomagnetic storm begins at Kp 5 and is the one thing here that has ever troubled a power grid.</div>
+    </section>
+
+    <section class="panel" aria-labelledby="hQuake">
+      <h2 id="hQuake">Earthquakes, past hour <span id="quakeCount"></span></h2>
+      <div class="globewrap">
+        <canvas id="globe" width="560" height="560" role="img" aria-label="Rotating globe showing the past hour's earthquakes, Great Britain and the point directly beneath the Sun"></canvas>
+        <div>
+          <table>
+            <thead><tr><th class="n" style="padding-right:16px">Mag</th><th>Where</th><th class="n">From Charing Cross</th></tr></thead>
+            <tbody id="quakeRows"><tr><td colspan="3" class="nosig">Listening to the ground&hellip;</td></tr></tbody>
+          </table>
+          <div class="cap">Rings: earthquakes. Pink square: Great Britain. Gold dot: where the Sun is directly overhead.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="hRail">
+      <h2 id="hRail">Departures, London Charing Cross <span id="railWhen"></span></h2>
+      <table>
+        <thead><tr><th>Due</th><th>To</th><th class="n">Plat</th><th class="n">Expected</th></tr></thead>
+        <tbody id="railRows"><tr><td colspan="4" class="nosig">Consulting the boards&hellip;</td></tr></tbody>
+      </table>
+      <div class="cap" id="railCap">&nbsp;</div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hLog">
+      <h2 id="hLog">Operations log <span id="nextPoll" class="next"></span></h2>
+      <div id="log" aria-live="off"></div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hAssess">
+      <h2 id="hAssess">Grid impact assessment <span>recomputed continuously, for no reason</span></h2>
+      <div class="assess">
+        <div class="stat"><div class="k">Closest pass today</div><div class="v" id="aClosest">&ndash;</div><div class="d" id="aClosestD">&nbsp;</div></div>
+        <div class="stat"><div class="k">Largest object</div><div class="v" id="aLargest">&ndash;</div><div class="d" id="aLargestD">&nbsp;</div></div>
+        <div class="stat"><div class="k">Leading fuel</div><div class="v" id="aFuel">&ndash;</div><div class="d" id="aFuelD">&nbsp;</div></div>
+        <div class="stat"><div class="k">Asteroids striking the grid</div><div class="v" id="aHits">0</div><div class="d">Unchanged since records began.</div></div>
+      </div>
+      <p class="verdict" id="verdict">Awaiting data from two agencies that have never needed to speak to each other.</p>
+    </section>
+  </div>
+
+  <footer>
+    Grid data: <a href="https://carbonintensity.org.uk/" rel="noopener">Carbon Intensity API</a>, refreshed every five minutes.
+    Mains frequency: <a href="https://bmrs.elexon.co.uk/" rel="noopener">Elexon BMRS</a>.
+    Sky data: <a href="https://api.nasa.gov/" rel="noopener">NASA NeoWs</a>, today's catalogued close approaches.
+    Space weather: <a href="https://www.swpc.noaa.gov/" rel="noopener">NOAA Space Weather Prediction Center</a>.
+    Earthquakes: <a href="https://earthquake.usgs.gov/" rel="noopener">USGS</a>.
+    Night sky photographs: the <a href="https://images.nasa.gov/" rel="noopener">NASA Image and Video Library</a>. Live images: NASA SDO, ESA/NASA SOHO and NOAA.
+    People in space: a community-maintained list.
+    Holography: J. Maldacena, "The Large N Limit of Superconformal Field Theories and Supergravity" (1997); S. Ryu and T. Takayanagi (2006). Neither is responsible.
+    Tunbridge Wells weather and air quality: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>. Local facts: Wikipedia, Visit Tunbridge Wells, KentOnline and the V&amp;A.
+    Firehose: <a href="https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams" rel="noopener">Wikimedia EventStreams</a>, the Blockchain.com unconfirmed-transaction socket and the Bluesky Jetstream (counts only, no post content is shown).
+    Trains: National Rail live departures via <a href="https://huxley2.azurewebsites.net/" rel="noopener">Huxley 2</a>, an unofficial community service that may not always answer.
+    Every number on this page is real. The connection between them is not. No figure is shown when a feed is unavailable.
+  </footer>
+</div>
+<div class="ticker" aria-hidden="true"><div id="tick">Establishing uplink &middot; calibrating flecks &middot; reticulating interconnectors &middot;</div></div>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id)};
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var state={grid:null,mix:null,day:null,neos:null,freq:null,kp:null,xr:null,ssn:null,quakes:null,rail:null,tw:null,twAir:null,twRail:null};
+  var NASA_KEY='DEMO_KEY'; // replace with a free key from api.nasa.gov for a higher rate limit
+
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function getJSON(url){return fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+  function fmt(n,d){return Number(n).toLocaleString('en-GB',{maximumFractionDigits:d==null?0:d,minimumFractionDigits:d==null?0:d})}
+  var ST={grid:'Grid',neo:'Neo',sun:'Sun',quake:'Quake',rail:'Rail',wire:'Wire'};
+  function setStatus(which,ok,text){$('st'+ST[which]).textContent=text;$('dot'+ST[which]).className='dot'+(ok?'':' off')}
+
+  /* ---------- clock ---------- */
+  function tickClock(){$('clock').textContent=new Date().toISOString().slice(11,19)}
+  tickClock();setInterval(tickClock,1000);
+
+  /* ---------- grid ---------- */
+  function loadGrid(){
+    var a=getJSON('https://api.carbonintensity.org.uk/intensity').then(function(j){state.grid=j.data[0]});
+    var b=getJSON('https://api.carbonintensity.org.uk/generation').then(function(j){state.mix=j.data});
+    var c=getJSON('https://api.carbonintensity.org.uk/intensity/date').then(function(j){state.day=j.data}).catch(function(){state.day=null});
+    Promise.all([a,b]).then(function(){setStatus('grid',true,'NOMINAL');return c}).then(render,function(){
+      setStatus('grid',false,'NO SIGNAL');render();
+    });
+  }
+  function renderGrid(){
+    var g=state.grid;
+    if(!g){$('ci').textContent='–';$('ciIndex').textContent='no signal';return}
+    var v=g.intensity.actual!=null?g.intensity.actual:g.intensity.forecast;
+    $('ci').textContent=fmt(v);
+    $('ciIndex').textContent=g.intensity.index+(g.intensity.actual==null?' (forecast)':'');
+    $('gridWhen').textContent=g.from.slice(11,16)+'–'+g.to.slice(11,16)+' UTC';
+    if(state.mix){
+      var rows=state.mix.generationmix.slice().sort(function(x,y){return y.perc-x.perc});
+      var max=Math.max.apply(null,rows.map(function(r){return r.perc}))||1;
+      $('mix').innerHTML=rows.map(function(r){
+        return '<div class="row"><span class="name">'+esc(r.fuel)+'</span><span class="bar"><i data-w="'+(r.perc/max*100).toFixed(1)+'"></i></span><span class="val">'+fmt(r.perc,1)+'%</span></div>';
+      }).join('');
+      requestAnimationFrame(function(){[].forEach.call(document.querySelectorAll('.bar i'),function(el){el.style.width=el.getAttribute('data-w')+'%'})});
+    }
+    drawSpark();
+  }
+  function drawSpark(){
+    var svg=$('spark'),d=state.day;
+    if(!d||!d.length){svg.innerHTML='';$('sparkCap').textContent='';return}
+    var pts=d.map(function(p){return p.intensity.actual!=null?p.intensity.actual:p.intensity.forecast}).filter(function(x){return x!=null});
+    if(pts.length<2){svg.innerHTML='';return}
+    var lo=Math.min.apply(null,pts),hi=Math.max.apply(null,pts),W=600,H=74,pad=6;
+    var xy=pts.map(function(v,i){return [i/(pts.length-1)*W,H-pad-((v-lo)/((hi-lo)||1))*(H-2*pad)]});
+    var line=xy.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)}).join(' ');
+    svg.innerHTML='<defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#7aa8ff"/><stop offset=".5" stop-color="#6ff7e8"/><stop offset="1" stop-color="#ff8fd0"/></linearGradient>'+
+      '<linearGradient id="sf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6ff7e8" stop-opacity=".28"/><stop offset="1" stop-color="#6ff7e8" stop-opacity="0"/></linearGradient></defs>'+
+      '<path d="'+line+' L'+W+' '+H+' L0 '+H+' Z" fill="url(#sf)"/><path d="'+line+'" fill="none" stroke="url(#sg)" stroke-width="2.2" vector-effect="non-scaling-stroke"/>';
+    $('sparkCap').textContent='Today, half-hour by half-hour: low '+fmt(lo)+', high '+fmt(hi)+' gCO₂/kWh (forecast where not yet measured).';
+  }
+
+  /* ---------- asteroids ---------- */
+  function loadNeos(){
+    var day=new Date().toISOString().slice(0,10),key='gacc-neo-'+day,cached=null;
+    try{cached=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}
+    if(cached){state.neos=cached;setStatus('neo',true,'TRACKING');render();return}
+    getJSON('https://api.nasa.gov/neo/rest/v1/feed?start_date='+day+'&end_date='+day+'&api_key='+NASA_KEY).then(function(j){
+      var list=(j.near_earth_objects[day]||[]).map(function(o){
+        var ca=o.close_approach_data[0]||{},d=o.estimated_diameter.meters;
+        return {name:o.name.replace(/[()]/g,''),dmin:d.estimated_diameter_min,dmax:d.estimated_diameter_max,
+          ld:parseFloat(ca.miss_distance.lunar),km:parseFloat(ca.miss_distance.kilometers),
+          v:parseFloat(ca.relative_velocity.kilometers_per_second),haz:!!o.is_potentially_hazardous_asteroid};
+      }).sort(function(a,b){return a.ld-b.ld});
+      state.neos=list;
+      try{localStorage.setItem(key,JSON.stringify(list))}catch(e){}
+      setStatus('neo',true,'TRACKING');render();
+    },function(){state.neos=null;setStatus('neo',false,'NO SIGNAL');render()});
+  }
+  function renderNeos(){
+    var n=state.neos,tb=$('neoRows');
+    if(!n){tb.innerHTML='<tr><td colspan="4" class="nosig">No signal from NASA. The sky is presumably still there.</td></tr>';$('neoCount').textContent='';return}
+    $('neoCount').textContent=n.length+' catalogued';
+    if(!n.length){tb.innerHTML='<tr><td colspan="4">Nothing catalogued for today. A quiet shift.</td></tr>';return}
+    tb.innerHTML=n.slice(0,9).map(function(o){
+      return '<tr><td>'+esc(o.name)+(o.haz?' <span title="NASA classes this as potentially hazardous, which describes its orbit and size, not today">&#9670;</span>':'')+
+        '</td><td class="n">'+fmt(o.dmin)+'–'+fmt(o.dmax)+' m</td><td class="n">'+fmt(o.ld,1)+' LD</td><td class="n">'+fmt(o.v,1)+'</td></tr>';
+    }).join('');
+  }
+
+
+  /* ---------- mains frequency ---------- */
+  function loadFreq(){
+    var now=new Date(),iso=function(d){return d.toISOString().slice(0,19)+'Z'};
+    getJSON('https://data.elexon.co.uk/bmrs/api/v1/system/frequency?from='+iso(new Date(now-30*60000))+'&to='+iso(now)+'&format=json').then(function(j){
+      var d=(j.data||[]).slice().sort(function(a,b){return a.measurementTime<b.measurementTime?-1:1});
+      state.freq=d.length?d:null;polls.freq=Date.now();render();
+    },function(){state.freq=null;render()});
+  }
+  function renderFreq(){
+    var f=state.freq,c=$('scope'),x=c.getContext('2d'),W=c.width,H=c.height;
+    x.clearRect(0,0,W,H);
+    if(!f){$('hz').textContent='–';$('hzDev').textContent='no signal';$('freqWhen').textContent='';return}
+    var last=f[f.length-1],dev=(last.frequency-50)*1000;
+    $('hz').textContent=last.frequency.toFixed(3);
+    $('hzDev').textContent=(dev>=0?'+':'−')+Math.abs(dev).toFixed(0)+' mHz';
+    $('freqWhen').textContent='as of '+last.measurementTime.slice(11,19)+' UTC';
+    var vals=f.map(function(p){return p.frequency}),span=Math.max(0.12,Math.max.apply(null,vals.map(function(v){return Math.abs(v-50)}))*1.25);
+    var y=function(v){return H/2-(v-50)/span*(H/2-10)};
+    x.strokeStyle='rgba(120,170,255,.35)';x.lineWidth=2;x.setLineDash([8,8]);x.beginPath();x.moveTo(0,H/2);x.lineTo(W,H/2);x.stroke();x.setLineDash([]);
+    var g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#7aa8ff');g.addColorStop(.5,'#6ff7e8');g.addColorStop(1,'#ff8fd0');
+    x.strokeStyle=g;x.lineWidth=4;x.lineJoin='round';x.shadowColor='#6ff7e8';x.shadowBlur=16;x.beginPath();
+    vals.forEach(function(v,i){var px=i/(vals.length-1||1)*W;if(i)x.lineTo(px,y(v));else x.moveTo(px,y(v))});x.stroke();x.shadowBlur=0;
+    x.fillStyle='#fff';x.beginPath();x.arc(W-6,y(vals[vals.length-1]),7,0,6.2832);x.fill();
+    $('scopeCap').textContent='The last half hour, one reading every fifteen seconds: '+Math.min.apply(null,vals).toFixed(3)+' to '+Math.max.apply(null,vals).toFixed(3)+' Hz. The dashed line is 50.';
+  }
+
+  /* ---------- space weather ---------- */
+  function flareClass(flux){var L=[['X',1e-4],['M',1e-5],['C',1e-6],['B',1e-7],['A',1e-8]];
+    for(var i=0;i<L.length;i++)if(flux>=L[i][1])return L[i][0]+(flux/L[i][1]).toFixed(1);return 'A0.0'}
+  function loadSun(){
+    var a=getJSON('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json').then(function(j){
+      var rows=j.filter(function(r){return r&&r.Kp!=null&&!isNaN(parseFloat(r.Kp))}).map(function(r){return {t:r.time_tag,kp:parseFloat(r.Kp)}});
+      state.kp=rows.length?rows:null},function(){state.kp=null});
+    var b=getJSON('https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json').then(function(j){
+      var long=j.filter(function(r){return r.energy==='0.1-0.8nm'});
+      state.xr=long.length?{now:long[long.length-1],peak:long.reduce(function(m,r){return r.flux>m.flux?r:m},long[0])}:null},function(){state.xr=null});
+    var day=new Date().toISOString().slice(0,10),key='gacc-ssn-'+day,cached=null,c;
+    try{cached=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}
+    if(cached){state.ssn=cached;c=Promise.resolve()}
+    else c=getJSON('https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json').then(function(j){
+      var l=j[j.length-1];state.ssn={month:l['time-tag'],ssn:l.ssn};try{localStorage.setItem(key,JSON.stringify(state.ssn))}catch(e){}},function(){state.ssn=null});
+    Promise.all([a,b,c]).then(function(){
+      var ok=state.kp||state.xr||state.ssn;setStatus('sun',!!ok,!ok?'NO SIGNAL':(state.kp&&state.kp[state.kp.length-1].kp>=5?'STORM':'QUIET'));render()});
+  }
+  function renderSun(){
+    var k=state.kp,xr=state.xr,sn=state.ssn;
+    if(k){var cur=k[k.length-1];$('kp').textContent=cur.kp.toFixed(1);
+      $('kpD').textContent=(cur.kp>=5?'Geomagnetic storm in progress.':cur.kp>=4?'Unsettled.':'Quiet.')+' Reading for '+cur.t.slice(11,16)+' UTC.';
+      $('kpBars').innerHTML=k.slice(-8).map(function(r){return '<i style="height:'+Math.max(6,r.kp/9*100).toFixed(0)+'%" title="Kp '+r.kp.toFixed(1)+'"></i>'}).join('')}
+    else{$('kp').textContent='–';$('kpD').textContent='No signal.';$('kpBars').innerHTML=''}
+    if(xr){$('xr').textContent=flareClass(xr.now.flux);$('xrD').textContent='Flare class now. Peak in the last six hours: '+flareClass(xr.peak.flux)+'.'}
+    else{$('xr').textContent='–';$('xrD').textContent='No signal.'}
+    if(sn){$('ssn').textContent=fmt(sn.ssn);$('ssnD').textContent='Monthly mean for '+sn.month+'.'}
+    else{$('ssn').textContent='–';$('ssnD').textContent='No signal.'}
+  }
+
+  /* ---------- earthquakes ---------- */
+  function kmFromCHX(lat,lon){var R=6371,a=51.508*Math.PI/180,b=lat*Math.PI/180,dl=(lon+0.1247)*Math.PI/180;
+    return 2*R*Math.asin(Math.sqrt(Math.pow(Math.sin((b-a)/2),2)+Math.cos(a)*Math.cos(b)*Math.pow(Math.sin(dl/2),2)))}
+  function loadQuakes(){
+    getJSON('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson').then(function(j){
+      state.quakes=j.features.filter(function(f){return f.properties.mag!=null}).map(function(f){
+        return {mag:f.properties.mag,place:f.properties.place||'somewhere',lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],km:kmFromCHX(f.geometry.coordinates[1],f.geometry.coordinates[0])}
+      }).sort(function(a,b){return b.mag-a.mag});
+      setStatus('quake',true,'LISTENING');render();
+    },function(){state.quakes=null;setStatus('quake',false,'NO SIGNAL');render()});
+  }
+  function renderQuakes(){
+    var q=state.quakes,tb=$('quakeRows');
+    if(!q){tb.innerHTML='<tr><td colspan="3" class="nosig">No signal from USGS.</td></tr>';$('quakeCount').textContent='';return}
+    $('quakeCount').textContent=q.length+' worldwide';
+    tb.innerHTML=q.length?q.slice(0,6).map(function(e){return '<tr><td class="n" style="padding-right:16px">'+fmt(e.mag,1)+'</td><td>'+esc(e.place)+'</td><td class="n">'+fmt(e.km)+' km</td></tr>'}).join(''):
+      '<tr><td colspan="3">The planet has been still for an hour.</td></tr>';
+  }
+
+  /* ---------- trains ---------- */
+  function loadRail(){
+    getJSON('https://huxley2.azurewebsites.net/departures/CHX/7').then(function(j){
+      state.rail={when:j.generatedAt,rows:(j.trainServices||[]).map(function(s){
+        var etd=s.etd||'',late=!!s.isCancelled||(etd&&etd!=='On time'&&etd!==s.std);
+        return {std:s.std||'',to:(s.destination&&s.destination[0]&&s.destination[0].locationName)||'',plat:s.platform||'–',etd:s.isCancelled?'Cancelled':etd,late:late,op:s.operator||''}})};
+      setStatus('rail',true,state.rail.rows.some(function(r){return r.late})?'DELAYS':'ON TIME');render();
+    },function(){state.rail=null;setStatus('rail',false,'NO SIGNAL');render()});
+  }
+  function renderRail(){
+    var r=state.rail,tb=$('railRows');
+    if(!r){tb.innerHTML='<tr><td colspan="4" class="nosig">No signal from the departure boards.</td></tr>';$('railCap').innerHTML='&nbsp;';$('railWhen').textContent='';return}
+    $('railWhen').textContent=r.when?'as of '+new Date(r.when).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}):'';
+    if(!r.rows.length){tb.innerHTML='<tr><td colspan="4">No departures listed.</td></tr>';$('railCap').innerHTML='&nbsp;';return}
+    tb.innerHTML=r.rows.map(function(x){return '<tr><td>'+esc(x.std)+'</td><td>'+esc(x.to)+'</td><td class="n">'+esc(x.plat)+'</td><td class="n '+(x.late?'late':'ontime')+'">'+esc(x.etd)+'</td></tr>'}).join('');
+    var late=r.rows.filter(function(x){return x.late}).length;
+    $('railCap').textContent=late?late+' of the next '+r.rows.length+' departures are late or cancelled. No asteroid is involved.':'All of the next '+r.rows.length+' departures are on time. This has been logged as an anomaly.';
+  }
+
+
+
+
+
+  /* ---------- Royal Tunbridge Wells desk ---------- */
+  var TW={lat:51.1266,lon:0.2586};   /* the chalybeate spring, at the end of the Pantiles */
+  function wmo(c){return c===0?'clear':c<=2?'partly cloudy':c===3?'overcast':c<=48?'fog':c<=57?'drizzle':c<=67?'rain':c<=77?'snow':c<=82?'showers':c<=86?'snow showers':'thunder'}
+  function loadTW(){
+    getJSON('https://api.open-meteo.com/v1/forecast?latitude='+TW.lat+'&longitude='+TW.lon+'&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,precipitation,cloud_cover,weather_code,relative_humidity_2m&daily=sunrise,sunset&timezone=Europe%2FLondon&wind_speed_unit=mph&forecast_days=1')
+      .then(function(j){state.tw={c:j.current,d:j.daily};render()}).catch(function(){state.tw=null;render()});
+    getJSON('https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+TW.lat+'&longitude='+TW.lon+'&current=european_aqi,pm2_5&timezone=Europe%2FLondon')
+      .then(function(j){state.twAir=j.current;render()}).catch(function(){state.twAir=null;render()});
+  }
+  function loadTWRail(){
+    getJSON('https://huxley2.azurewebsites.net/departures/TBW/6').then(function(j){
+      state.twRail=(j.trainServices||[]).map(function(s){var etd=s.etd||'',late=!!s.isCancelled||(etd&&etd!=='On time'&&etd!==s.std);
+        return {std:s.std||'',to:(s.destination&&s.destination[0]&&s.destination[0].locationName)||'',plat:s.platform||'\u2013',etd:s.isCancelled?'Cancelled':etd,late:late}});
+      render();
+    }).catch(function(){state.twRail=null;render()});
+  }
+  function renderTW(){
+    var t=state.tw,a=state.twAir,r=state.twRail;
+    if(t&&t.c){var c=t.c;
+      $('twTemp').textContent=fmt(c.temperature_2m,1);$('twSky').textContent=wmo(c.weather_code);
+      $('twWhen').textContent='as of '+String(c.time).slice(11,16);
+      $('twFeels').textContent=fmt(c.apparent_temperature,1)+' \u00b0C, humidity '+fmt(c.relative_humidity_2m)+'%';
+      $('twWind').textContent=fmt(c.wind_speed_10m)+' mph, gusting '+fmt(c.wind_gusts_10m)+' mph';
+      $('twCloud').textContent=fmt(c.cloud_cover)+'% cover'+(c.precipitation>0?', '+fmt(c.precipitation,1)+' mm falling':'');
+      if(t.d&&t.d.sunrise)$('twSun').textContent=t.d.sunrise[0].slice(11,16)+' to '+t.d.sunset[0].slice(11,16);
+      $('twView').textContent=c.cloud_cover>=80?'Hopeless. They are up there; you will have to take our word for it.':c.cloud_cover>=40?'Patchy. Bring a chair.':'Excellent, and they are still too faint to see.';
+    }else{['twTemp','twFeels','twWind','twCloud','twSun','twView'].forEach(function(id){$(id).textContent='\u2013'});$('twSky').textContent='no signal'}
+    $('twAir').textContent=a&&a.european_aqi!=null?'European index '+fmt(a.european_aqi)+(a.european_aqi<=20?', good':a.european_aqi<=40?', fair':a.european_aqi<=60?', moderate':', poor')+'; PM2.5 '+fmt(a.pm2_5,1)+' \u00b5g/m\u00b3':'\u2013';
+    var tb=$('twRows');
+    if(!r){tb.innerHTML='<tr><td colspan="4" class="nosig">No signal from Tunbridge Wells station.</td></tr>';$('twCap').innerHTML='&nbsp;'}
+    else if(!r.length){tb.innerHTML='<tr><td colspan="4">No departures listed.</td></tr>';$('twCap').innerHTML='&nbsp;'}
+    else{tb.innerHTML=r.map(function(x){return '<tr><td>'+esc(x.std)+'</td><td>'+esc(x.to)+'</td><td class="n">'+esc(x.plat)+'</td><td class="n '+(x.late?'late':'ontime')+'">'+esc(x.etd)+'</td></tr>'}).join('');
+      var lt=r.filter(function(x){return x.late}).length;
+      $('twCap').textContent=lt?lt+' of '+r.length+' late or cancelled. Disgust is being monitored.':'All '+r.length+' on time. Savour it.'}
+    if(t&&t.c)log('WELLS',fmt(t.c.temperature_2m,1)+' \u00b0C and '+wmo(t.c.weather_code)+' at the Pantiles');
+    if(r)r.slice(0,2).forEach(function(x){log('WELLS',x.std+' to '+x.to+(x.late?' expected '+x.etd:' on time'))});
+  }
+  var FACTS=[
+    'The town exists because of a spring. Dudley, Lord North, a courtier of James I, found it in 1606.',
+    'By 1636 two houses stood beside the spring: one for the ladies, one for the gentlemen.',
+    'Edward VII granted the prefix "Royal" in 1909. Only three towns in England have it.',
+    'It is named after Tonbridge, which was spelt "Tunbridge" at the time.',
+    '"Wells" is plural. The spring is singular.',
+    'The Pantiles, a Georgian colonnade, used to be called The Walks, and later the Parade.',
+    'Each summer, costumed Dippers serve the spring water. It is rich in iron and tastes like it.',
+    'The waters have been credited with curing hangovers, infertility and "a moist brain".',
+    'Subbuteo was invented at Langton Green, just outside the town, by Peter Adolph. The first sets went out in March 1947.',
+    'Adolph wanted to call his game "The Hobby". Refused the trademark, he named it after the hobby falcon: Falco subbuteo.',
+    'The Subbuteo World Cup was held in Tunbridge Wells in 2024, on the grounds that it was coming home.',
+    'The Opera House opened in 1902.',
+    'Population: 59,947 at the 2016 estimate. All presumed human.'
+  ],factI=Math.floor(Math.random()*FACTS.length);
+  function nextFact(){factI=(factI+1)%FACTS.length;$('trivia').innerHTML='<p>'+esc(FACTS[factI])+'</p><small>Local knowledge '+(factI+1)+' of '+FACTS.length+'</small>'}
+  nextFact();setInterval(nextFact,9000);
+
+  /* ---------- night sky gallery ---------- */
+  var gal=[],galI=0,galFront=false;
+  function loadGallery(){
+    var qs=['milky way night sky','aurora space station night','star trails earth night'];
+    Promise.all(qs.map(function(q){
+      return getJSON('https://images-api.nasa.gov/search?q='+encodeURIComponent(q)+'&media_type=image&page_size=12').then(function(j){
+        return j.collection.items.filter(function(it){return it.links&&it.links[0]&&it.data&&it.data[0]}).map(function(it){
+          var d=it.data[0];return {src:it.links[0].href.replace('~medium.','~large.').replace('~thumb.','~large.'),
+            title:d.title||'Untitled',credit:d.photographer||d.secondary_creator||('NASA'+(d.center?' '+d.center:''))}})
+      }).catch(function(){return []})
+    })).then(function(lists){
+      var seen={};gal=[].concat.apply([],lists).filter(function(g){if(seen[g.src])return false;seen[g.src]=1;return true});
+      for(var i=gal.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=gal[i];gal[i]=gal[j];gal[j]=t}
+      if(!gal.length){$('galCap').textContent='No signal from the NASA image library. Please look out of a window.';return}
+      log('SKY',gal.length+' night skies retrieved from the NASA image library');
+      nextSky();setInterval(nextSky,11000);
+    });
+  }
+  function nextSky(tries){
+    if(!gal.length)return;var g=gal[galI++%gal.length],pre=new Image();
+    pre.onload=function(){var a=$(galFront?'galA':'galB'),b=$(galFront?'galB':'galA');galFront=!galFront;
+      a.src=g.src;a.alt=g.title;a.className='on';b.className='';
+      $('galCap').innerHTML='<b>'+esc(g.title.length>110?g.title.slice(0,108)+'…':g.title)+'</b>'+esc(g.credit)};
+    pre.onerror=function(){if((tries||0)<4)nextSky((tries||0)+1)};
+    pre.src=g.src;
+  }
+
+  /* ---------- live images ---------- */
+  var LIVE={liveSun:'https://sdo.gsfc.nasa.gov/assets/img/latest/latest_1024_0193.jpg',
+    liveCorona:'https://soho.nascom.nasa.gov/data/realtime/c3/1024/latest.jpg',
+    liveEarth:'https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/1808x1808.jpg',
+    liveAurora:'https://services.swpc.noaa.gov/images/animations/ovation/north/latest.jpg'};
+  function loadLive(){
+    Object.keys(LIVE).forEach(function(id){var el=$(id);if(!el)return;
+      function note(on){var n=el.parentNode.querySelector('.nosig');
+        if(on&&!n){n=document.createElement('span');n.className='nosig';n.textContent='no signal';el.parentNode.appendChild(n)}
+        if(!on&&n)n.parentNode.removeChild(n);
+        el.style.display=on?'none':''}
+      el.onerror=function(){note(true)};          /* keep the image element, so the next refresh can try again */
+      el.onload=function(){note(false)};
+      el.src=LIVE[id]+'?t='+Math.floor(Date.now()/600000)});
+  }
+
+  /* ---------- alien watch ---------- */
+  function tickWow(){$('wow').textContent=fmt((Date.now()-Date.UTC(1977,7,15))/864e5,5)}
+  setInterval(tickWow,250);tickWow();
+  function loadCrew(){
+    getJSON('https://corquaid.github.io/international-space-station-APIs/JSON/people-in-space.json').then(function(j){
+      $('crew').textContent=fmt(j.number);
+      var craft={};(j.people||[]).forEach(function(p){var c=p.spacecraft||p.craft||'orbit';craft[c]=(craft[c]||0)+1});
+      var k=Object.keys(craft);$('crewD').textContent=k.length?k.map(function(c){return craft[c]+' aboard '+c}).join(', ')+'. All presumed human.':'All presumed human.';
+      log('ALIENS',j.number+' humans currently in space, none of them reporting anything');
+    },function(){$('crew').textContent='–';$('crewD').textContent='No signal.'});
+  }
+  function renderUfo(){
+    var n=state.neos;
+    if(!n){$('ufo').textContent='–';$('ufoD').textContent='No signal.';return}
+    $('ufo').textContent='0';$('ufoD').textContent=n.length?'All '+n.length+' have catalogue names and are behaving like rocks.':'The radar is empty.';
+  }
+
+
+  /* ---------- correlation topology: filaments and specks ---------- */
+  var wb=$('web'),wctx=wb.getContext('2d'),N={},E=[],P=[],dust=[],webT=0,evCount=0;
+  var HUBS=[['GRID','#6ff7e8'],['SKY','#7aa8ff'],['SUN','#ffd36f'],['GROUND','#7ad98a'],['RAIL','#ff8fd0'],['WELLS','#c28bff'],['WIRE','#59c8ff'],['ALIENS','#dbe7ff']];
+  function node(id,label,parent,col,r){
+    if(N[id]){N[id].label=label;N[id].keep=true;return N[id]}
+    var pa=parent?N[parent]:null,ang=Math.random()*6.2832,d=pa?120+Math.random()*90:0;
+    var n={id:id,label:label,parent:parent,col:col,r:r,x:(pa?pa.x:wb.width/2)+Math.cos(ang)*d,y:(pa?pa.y:wb.height/2)+Math.sin(ang)*d,vx:0,vy:0,keep:true,ph:Math.random()*6.28};
+    N[id]=n;if(parent)E.push({a:id,b:parent,w:Math.random()*6.28});return n;
+  }
+  function buildWeb(){
+    Object.keys(N).forEach(function(k){N[k].keep=false});
+    node('core','CORRELATION ENGINE',null,'#ffffff',26);
+    HUBS.forEach(function(h,i){var n=node(h[0],h[0],'core',h[1],15);
+      if(n.fresh===undefined){n.fresh=1;var a=i/HUBS.length*6.2832;n.x=wb.width/2+Math.cos(a)*520;n.y=wb.height/2+Math.sin(a)*330}});
+    var short=function(t,m){t=String(t);return t.length>m?t.slice(0,m-1)+'…':t};
+    if(state.mix)state.mix.generationmix.filter(function(r){return r.perc>0}).forEach(function(r){node('f-'+r.fuel,r.fuel.toUpperCase()+' '+fmt(r.perc)+'%','GRID',FUEL[r.fuel]||'#6ff7e8',4+r.perc/7)});
+    if(state.freq)node('hz',state.freq[state.freq.length-1].frequency.toFixed(3)+' Hz','GRID','#6ff7e8',6);
+    node('kettle','YOUR KETTLE','GRID','#dbe7ff',6);
+    (state.neos||[]).slice(0,7).forEach(function(o){node('n-'+o.name,short(o.name,14),'SKY',o.haz?'#ff8fd0':'#7aa8ff',4+Math.min(7,Math.sqrt(o.dmax)/4))});
+    if(state.kp)node('kp','Kp '+state.kp[state.kp.length-1].kp.toFixed(1),'SUN','#ffd36f',6);
+    if(state.xr)node('xr','FLARE '+flareClass(state.xr.now.flux),'SUN','#ffd36f',6);
+    if(state.ssn)node('ssn',fmt(state.ssn.ssn)+' SUNSPOTS','SUN','#ffd36f',5);
+    (state.quakes||[]).slice(0,5).forEach(function(e,i){node('q-'+e.place,'M'+fmt(e.mag,1)+' '+short(e.place.replace(/^.* of /,''),16),'GROUND','#7ad98a',4+Math.max(0,e.mag)*1.6)});
+    if(state.rail)state.rail.rows.slice(0,5).forEach(function(t){node('r-'+t.std+t.to,t.std+' '+short(t.to,13),'RAIL',t.late?'#ff8fd0':'#6ff7b0',5)});
+    if(state.tw&&state.tw.c)node('twc',fmt(state.tw.c.temperature_2m,1)+' °C '+wmo(state.tw.c.weather_code).toUpperCase(),'WELLS','#c28bff',6);
+    if(state.twRail)state.twRail.slice(0,3).forEach(function(t){node('t-'+t.std+t.to,t.std+' '+short(t.to,13),'WELLS',t.late?'#ff8fd0':'#6ff7b0',5)});
+    node('spring','THE SPRING, 1606','WELLS','#c28bff',5);node('sub','SUBBUTEO','WELLS','#c28bff',5);
+    node('wiki','WIKIPEDIA','WIRE','#6ff7e8',9);node('btc','BITCOIN','WIRE','#ffd36f',8);node('bsky','BLUESKY','WIRE','#7aa8ff',8);
+    node('wow','WOW! 1977','ALIENS','#dbe7ff',6);node('crew','HUMANS ALOFT','ALIENS','#dbe7ff',5);node('none','SIGNALS: 0','ALIENS','#dbe7ff',5);
+    Object.keys(N).forEach(function(k){if(!N[k].keep)delete N[k]});
+    E=E.filter(function(e){return N[e.a]&&N[e.b]});
+    if(dust.length!==E.length*26){dust=[];E.forEach(function(e,ei){for(var i=0;i<26;i++)dust.push({e:ei,t:Math.random(),o:(Math.random()-.5)*(Math.random()<.2?120:38),s:.6+Math.random()*2.4,p:Math.random()*6.28,h:170+Math.random()*150})})}
+  }
+  function spark(leaf){
+    if(reduce||document.hidden||P.length>420||!N[leaf])return;
+    var path=[leaf],n=N[leaf];while(n.parent){path.push(n.parent);n=N[n.parent]}
+    P.push({path:path,seg:0,t:0,v:.018+Math.random()*.02,col:N[leaf].col});evCount++;
+  }
+  function edgePt(e,t){var a=N[e.a],b=N[e.b],mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,L=Math.sqrt(dx*dx+dy*dy)||1;
+    var bend=Math.sin(webT*.6+e.w)*L*.10,cx=mx-dy/L*bend,cy=my+dx/L*bend,u=1-t;
+    return {x:u*u*a.x+2*u*t*cx+t*t*b.x,y:u*u*a.y+2*u*t*cy+t*t*b.y,cx:cx,cy:cy,nx:-dy/L,ny:dx/L}}
+  function findEdge(a,b){for(var i=0;i<E.length;i++)if(E[i].a===a&&E[i].b===b)return E[i];return null}
+  function drawWeb(){
+    var W=wb.width,Hh=wb.height,ids=Object.keys(N),i,j,a,b,dx,dy,d,f;
+    webT+=.016;
+    for(i=0;i<ids.length;i++){a=N[ids[i]];
+      for(j=i+1;j<ids.length;j++){b=N[ids[j]];dx=a.x-b.x;dy=a.y-b.y;d=dx*dx+dy*dy+60;if(d>220000)continue;f=5200/d;dx*=f/Math.sqrt(d);dy*=f/Math.sqrt(d);a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy}
+      a.vx+=(W/2-a.x)*.00035;a.vy+=(Hh/2-a.y)*.0009;
+      a.vx+=Math.cos(webT*.7+a.ph)*.05;a.vy+=Math.sin(webT*.9+a.ph)*.05}
+    E.forEach(function(e){a=N[e.a];b=N[e.b];dx=b.x-a.x;dy=b.y-a.y;d=Math.sqrt(dx*dx+dy*dy)||1;
+      var rest=b.id==='core'?430:150;f=(d-rest)*.004;dx*=f/d;dy*=f/d;a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy});
+    ids.forEach(function(k){a=N[k];if(k==='core'){a.x=W/2;a.y=Hh/2;a.vx=a.vy=0;return}
+      a.vx*=.86;a.vy*=.86;a.x+=a.vx;a.y+=a.vy;a.x=Math.max(70,Math.min(W-70,a.x));a.y=Math.max(50,Math.min(Hh-50,a.y))});
+    wctx.globalCompositeOperation='source-over';wctx.clearRect(0,0,W,Hh);wctx.globalCompositeOperation='lighter';
+    E.forEach(function(e){a=N[e.a];b=N[e.b];var m=edgePt(e,.5);
+      var g=wctx.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,a.col);g.addColorStop(1,b.col);
+      wctx.strokeStyle=g;wctx.globalAlpha=.10;wctx.lineWidth=14;wctx.beginPath();wctx.moveTo(a.x,a.y);wctx.quadraticCurveTo(m.cx,m.cy,b.x,b.y);wctx.stroke();
+      wctx.globalAlpha=.55;wctx.lineWidth=1.6;wctx.beginPath();wctx.moveTo(a.x,a.y);wctx.quadraticCurveTo(m.cx,m.cy,b.x,b.y);wctx.stroke()});
+    for(i=0;i<dust.length;i++){var s=dust[i],e=E[s.e];if(!e)continue;var q=edgePt(e,s.t);s.p+=.03;
+      var tw=.25+.75*(.5+.5*Math.sin(s.p));wctx.globalAlpha=tw*.8;wctx.fillStyle='hsl('+((s.h+webT*14)%360).toFixed(0)+',95%,75%)';
+      wctx.beginPath();wctx.arc(q.x+q.nx*s.o,q.y+q.ny*s.o,s.s,0,6.2832);wctx.fill()}
+    for(i=P.length-1;i>=0;i--){var p=P[i];p.t+=p.v;
+      if(p.t>=1){p.t=0;p.seg++;if(p.seg>=p.path.length-1){P.splice(i,1);N.core.flash=1;continue}}
+      var ed=findEdge(p.path[p.seg],p.path[p.seg+1]);if(!ed){P.splice(i,1);continue}
+      var pt=edgePt(ed,p.t);wctx.globalAlpha=1;wctx.fillStyle=p.col;wctx.shadowColor=p.col;wctx.shadowBlur=18;
+      wctx.beginPath();wctx.arc(pt.x,pt.y,4.2,0,6.2832);wctx.fill();wctx.shadowBlur=0}
+    ids.forEach(function(k){a=N[k];var pulse=k==='core'?(a.flash||0):0;if(a.flash)a.flash*=.9;
+      var gr=wctx.createRadialGradient(a.x,a.y,0,a.x,a.y,a.r*4+pulse*40);gr.addColorStop(0,a.col);gr.addColorStop(1,'rgba(0,0,0,0)');
+      wctx.globalAlpha=.55;wctx.fillStyle=gr;wctx.beginPath();wctx.arc(a.x,a.y,a.r*4+pulse*40,0,6.2832);wctx.fill();
+      wctx.globalAlpha=1;wctx.fillStyle='#fff';wctx.beginPath();wctx.arc(a.x,a.y,Math.max(2,a.r*.45),0,6.2832);wctx.fill()});
+    wctx.globalCompositeOperation='source-over';wctx.textAlign='center';wctx.textBaseline='top';
+    ids.forEach(function(k){a=N[k];var hub=!a.parent||a.parent==='core';
+      wctx.font=(hub?'700 24px':'500 19px')+' ui-monospace,Consolas,monospace';wctx.globalAlpha=hub?.95:.72;wctx.fillStyle=hub?'#ffffff':a.col;
+      wctx.fillText(a.label,a.x,a.y+a.r+(hub?14:9))});
+    wctx.globalAlpha=1;
+    $('webStat').textContent='events routed: '+fmt(evCount)+' · relationships detected: 0';
+    if(!reduce)requestAnimationFrame(drawWeb);
+  }
+  var lastSpark={};
+  function sparkT(leaf,gap){var now=Date.now();if(now-(lastSpark[leaf]||0)<gap)return;lastSpark[leaf]=now;spark(leaf)}
+
+
+  /* ---------- holographic kettle: a cartoon of AdS3 on the Poincare disc ---------- */
+  var ac=$('ads'),ax=ac.getContext('2d'),adsT=0,EPS=0.01,tiles=[],bulk=[],hawk=[];
+  var RIM=[['GRID','#6ff7e8'],['SUN','#ffd36f'],['SKY','#7aa8ff'],['ALIENS','#dbe7ff'],['WIRE','#59c8ff'],['WELLS','#c28bff'],['RAIL','#ff8fd0'],['GROUND','#7ad98a']];
+  (function sub(a,b,d){tiles.push([a,b,d]);if(d<5){var m=(a+b)/2;sub(a,m,d+1);sub(m,b,d+1)}
+    return sub})(0,2.0944,0)(2.0944,4.1888,0)(4.1888,6.2832,0);
+  for(var bi=0;bi<70;bi++)bulk.push({a:Math.random()*6.2832,r0:0.9+Math.random()*2.3,ph:(Math.random()-.5)*.25,h:170+Math.random()*150,s:1.5+Math.random()*2.5});
+  function geo(a,b,R,cx,cy,rot){              /* geodesic between boundary angles a and b: an arc meeting the rim at right angles */
+    a+=rot;b+=rot;var d=(b-a)/2,m=(a+b)/2;
+    ax.beginPath();
+    if(Math.abs(Math.cos(d))<1e-3){ax.moveTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);ax.lineTo(cx+Math.cos(b)*R,cy+Math.sin(b)*R);return}
+    var cd=1/Math.cos(d),rr=Math.abs(Math.tan(d))*R,ox=cx+Math.cos(m)*cd*R,oy=cy+Math.sin(m)*cd*R;
+    var a1=Math.atan2(cy+Math.sin(a)*R-oy,cx+Math.cos(a)*R-ox),a2=Math.atan2(cy+Math.sin(b)*R-oy,cx+Math.cos(b)*R-ox),df=a2-a1;
+    while(df>Math.PI)df-=6.2832;while(df<-Math.PI)df+=6.2832;
+    ax.arc(ox,oy,rr,a1,a1+df,df<0);
+  }
+  function adsNumbers(){
+    var c=(H.up.w||H.w.n)?rate('w'):null,g=state.grid,rp=g?(g.intensity.actual!=null?g.intensity.actual:g.intensity.forecast)/1000:null;
+    $('adsC').textContent=c!=null?fmt(c,1):'–';
+    $('adsR').textContent=rp!=null?rp.toFixed(3):'–';
+    $('adsT').textContent=rp!=null?(rp/6.2832).toFixed(4):'–';
+    $('adsS').textContent=(rp!=null&&c!=null)?fmt(Math.PI*c*rp/3,2):'–';
+    $('adsRows').innerHTML=RIM.slice(1).map(function(h,i){var th=(i+1)/RIM.length*6.2832,thm=th>Math.PI?6.2832-th:th;
+      var S=c!=null?(c/3)*Math.log((2/EPS)*Math.sin(thm/2)):null;
+      return '<tr><td style="color:'+h[1]+'">'+h[0]+'</td><td class="n">'+fmt(thm*180/Math.PI)+'°</td><td class="n">'+(S!=null?fmt(S,1):'–')+'</td></tr>'}).join('');
+    return rp;
+  }
+  setInterval(adsNumbers,1000);
+  function drawAds(){
+    var W=ac.width,cx=W/2,cy=W/2,R=W/2-96,rot=adsT*.05,i;
+    adsT+=.016;
+    ax.clearRect(0,0,W,W);
+    var bg=ax.createRadialGradient(cx,cy,R*.05,cx,cy,R);bg.addColorStop(0,'rgba(30,60,170,.50)');bg.addColorStop(.75,'rgba(10,22,70,.55)');bg.addColorStop(1,'rgba(111,247,232,.20)');
+    ax.fillStyle=bg;ax.beginPath();ax.arc(cx,cy,R,0,6.2832);ax.fill();
+    ax.save();ax.beginPath();ax.arc(cx,cy,R,0,6.2832);ax.clip();
+    ax.globalCompositeOperation='lighter';
+    tiles.forEach(function(t){ax.strokeStyle='hsla('+((200+t[2]*26+adsT*8)%360)+',90%,70%,'+(0.42-t[2]*0.055).toFixed(2)+')';ax.lineWidth=Math.max(1,3.2-t[2]*.5);geo(t[0],t[1],R,cx,cy,rot);ax.stroke()});
+    var g0=0;                                        /* GRID sits at angle 0 on the rim */
+    RIM.slice(1).forEach(function(h,i){var th=(i+1)/RIM.length*6.2832;
+      ax.strokeStyle=h[1];ax.globalAlpha=.20;ax.lineWidth=14;geo(g0,th,R,cx,cy,-1.5708);ax.stroke();
+      ax.globalAlpha=.95;ax.lineWidth=2.4;geo(g0,th,R,cx,cy,-1.5708);ax.stroke()});
+    ax.globalAlpha=1;
+    var g=state.grid,rp=g?(g.intensity.actual!=null?g.intensity.actual:g.intensity.forecast)/1000:0.12,rh=Math.tanh(Math.max(.05,rp)*1.6)*R*.9+10;
+    for(i=0;i<bulk.length;i++){var b=bulk[i],rho=Math.asinh(Math.sinh(b.r0)*Math.cos(adsT*.9+b.ph)),rr=Math.tanh(rho/2)*R;   /* sinh(rho) = sinh(rho0) cos(tau): every orbit has period 2 pi */
+      if(Math.abs(rr)<rh)continue;
+      var px=cx+Math.cos(b.a)*rr,py=cy+Math.sin(b.a)*rr,sz=b.s*(1-Math.abs(rr)/R*.75)+.6;
+      ax.fillStyle='hsl('+((b.h+adsT*20)%360).toFixed(0)+',95%,75%)';ax.shadowColor=ax.fillStyle;ax.shadowBlur=12;ax.beginPath();ax.arc(px,py,sz*2.2,0,6.2832);ax.fill()}
+    ax.shadowBlur=0;
+    if(!reduce&&Math.random()<.12)hawk.push({a:Math.random()*6.2832,r:rh,v:.6+Math.random()*1.2});
+    for(i=hawk.length-1;i>=0;i--){var q=hawk[i];q.r+=q.v*(1-q.r/R)*2.2+.15;if(q.r>R*.98){hawk.splice(i,1);continue}
+      ax.globalAlpha=Math.max(0,1-q.r/R);ax.fillStyle='#ffd36f';ax.beginPath();ax.arc(cx+Math.cos(q.a)*q.r,cy+Math.sin(q.a)*q.r,1.8,0,6.2832);ax.fill()}
+    ax.globalAlpha=1;ax.globalCompositeOperation='source-over';
+    ax.fillStyle='#01030c';ax.beginPath();ax.arc(cx,cy,rh,0,6.2832);ax.fill();
+    var rim=ax.createRadialGradient(cx,cy,rh*.85,cx,cy,rh*1.55);rim.addColorStop(0,'rgba(255,211,111,.95)');rim.addColorStop(.35,'rgba(255,143,208,.45)');rim.addColorStop(1,'rgba(0,0,0,0)');
+    ax.globalCompositeOperation='lighter';ax.fillStyle=rim;ax.beginPath();ax.arc(cx,cy,rh*1.55,0,6.2832);ax.arc(cx,cy,rh,0,6.2832,true);ax.fill();
+    ax.globalCompositeOperation='source-over';ax.restore();
+    ax.strokeStyle='rgba(111,247,232,.9)';ax.lineWidth=3;ax.shadowColor='#6ff7e8';ax.shadowBlur=24;ax.beginPath();ax.arc(cx,cy,R,0,6.2832);ax.stroke();ax.shadowBlur=0;
+    ax.font='700 24px ui-monospace,Consolas,monospace';ax.textBaseline='middle';
+    RIM.forEach(function(h,i){var th=i/RIM.length*6.2832-1.5708,x=cx+Math.cos(th)*R,y=cy+Math.sin(th)*R;
+      ax.fillStyle=h[1];ax.shadowColor=h[1];ax.shadowBlur=18;ax.beginPath();ax.arc(x,y,9,0,6.2832);ax.fill();ax.shadowBlur=0;
+      ax.textAlign=Math.abs(Math.cos(th))<.3?'center':Math.cos(th)>0?'left':'right';
+      ax.fillText(h[0],cx+Math.cos(th)*(R+26),cy+Math.sin(th)*(R+30))});
+    ax.fillStyle='rgba(219,231,255,.8)';ax.textAlign='center';ax.font='500 20px ui-monospace,Consolas,monospace';ax.fillText('KETTLE',cx,cy);
+    if(!reduce)requestAnimationFrame(drawAds);
+  }
+
+  /* ---------- the firehose: three real-time streams ---------- */
+  var H={w:{n:0,t:[],bots:0,wikis:{},rocks:0},b:{n:0,t:[],btc:0},s:{n:0,t:[]},up:{w:false,b:false,s:false}},t0=Date.now();
+  var rc2=$('rain'),r2=rc2.getContext('2d'),drops=[],LCOL={w:'#6ff7e8',b:'#ffd36f',s:'#7aa8ff'},lastFeed=0;
+  function drop(lane,weight){
+    if(reduce||document.hidden||drops.length>700)return;
+    var third=rc2.width/3,i={w:0,b:1,s:2}[lane];
+    drops.push({x:i*third+20+Math.random()*(third-40),y:-20,v:7+Math.random()*9,l:18+Math.min(90,weight||20),c:LCOL[lane]});
+  }
+  function hit(k){var o=H[k],now=Date.now();o.n++;o.t.push(now);if(o.t.length>4000)o.t.splice(0,2000);sparkT(k==='w'?'wiki':k==='b'?'btc':'bsky',k==='b'?0:70)}
+  function rate(k){var now=Date.now(),a=H[k].t,c=0;for(var i=a.length-1;i>=0&&now-a[i]<=5000;i--)c++;return c/5}
+  function wireStatus(){var n=(H.up.w?1:0)+(H.up.b?1:0)+(H.up.s?1:0);setStatus('wire',n>0,n===3?'ALL STREAMS':n?n+' OF 3 STREAMS':'NO SIGNAL')}
+  function openWiki(){
+    if(!window.EventSource)return;
+    var es=new EventSource('https://stream.wikimedia.org/v2/stream/recentchange');
+    es.onopen=function(){H.up.w=true;wireStatus()};
+    es.onerror=function(){H.up.w=false;wireStatus()};           /* EventSource reconnects by itself */
+    es.onmessage=function(e){
+      var d;try{d=JSON.parse(e.data)}catch(x){return}
+      hit('w');if(d.bot)H.w.bots++;if(d.wiki)H.w.wikis[d.wiki]=1;
+      var delta=d.length&&d.length.old!=null?d.length['new']-d.length.old:0;
+      drop('w',Math.abs(delta)/12);
+      if(d.title&&/asteroid|meteor|power station|national grid|electricity/i.test(d.title))H.w.rocks++;
+      if(d.wiki==='enwiki'&&d.type==='edit'&&d.namespace===0&&Date.now()-lastFeed>450){lastFeed=Date.now();
+        var el=$('wikiFeed'),row=document.createElement('div');
+        row.innerHTML='<span class="'+(delta<0?'minus':'plus')+'">'+(delta<0?'−':'+')+fmt(Math.abs(delta))+' B</span>'+esc(d.title);
+        el.appendChild(row);while(el.children.length>5)el.removeChild(el.firstChild)}
+    };
+  }
+  function openSocket(key,url,hello,onmsg){
+    var tries=0;
+    (function connect(){
+      var ws;try{ws=new WebSocket(url)}catch(e){return}
+      ws.onopen=function(){tries=0;H.up[key]=true;wireStatus();if(hello)ws.send(hello)};
+      ws.onmessage=function(e){onmsg(e.data)};
+      ws.onclose=function(){H.up[key]=false;wireStatus();setTimeout(connect,Math.min(30000,2000*Math.pow(2,tries++)))};
+      ws.onerror=function(){try{ws.close()}catch(x){}};
+    })();
+  }
+  function openBitcoin(){
+    openSocket('b','wss://ws.blockchain.info/inv','{"op":"unconfirmed_sub"}',function(raw){
+      var d;try{d=JSON.parse(raw)}catch(x){return}
+      if(d.op!=='utx'||!d.x)return;
+      var v=(d.x.out||[]).reduce(function(a,o){return a+(o.value||0)},0)/1e8;
+      hit('b');H.b.btc+=v;drop('b',Math.min(90,v*30));
+    });
+  }
+  function openBluesky(){
+    openSocket('s','wss://jetstream2.us-east.bsky.network/subscribe?wantedCollections=app.bsky.feed.post',null,function(raw){
+      if(typeof raw!=='string'||raw.indexOf('"operation":"create"')<0)return;   /* count new posts only; content is never read */
+      hit('s');if(Math.random()<.35)drop('s',14);
+    });
+  }
+  function drawRain(){
+    var W=rc2.width,Hh=rc2.height;
+    r2.fillStyle='rgba(4,11,31,.22)';r2.fillRect(0,0,W,Hh);
+    r2.lineCap='round';
+    for(var i=drops.length-1;i>=0;i--){var d=drops[i];d.y+=d.v;
+      if(d.y-d.l>Hh){drops.splice(i,1);continue}
+      r2.strokeStyle=d.c;r2.globalAlpha=.9;r2.lineWidth=3;r2.beginPath();r2.moveTo(d.x,d.y-d.l);r2.lineTo(d.x,d.y);r2.stroke();
+      r2.globalAlpha=1;r2.fillStyle='#fff';r2.fillRect(d.x-2,d.y-2,4,4)}
+    r2.font='600 22px ui-monospace,Consolas,monospace';r2.textBaseline='top';r2.globalAlpha=.75;
+    [['WIKIPEDIA','w'],['BITCOIN','b'],['BLUESKY','s']].forEach(function(p,i){r2.fillStyle=LCOL[p[1]];r2.fillText(p[0],i*W/3+22,16)});
+    r2.globalAlpha=1;
+    if(!reduce)requestAnimationFrame(drawRain);
+  }
+  function hoseNumbers(){
+    var secs=Math.max(1,Math.round((Date.now()-t0)/1000)),w=H.w,b=H.b,s=H.s;
+    $('wRate').textContent=H.up.w||w.n?fmt(rate('w'),1):'–';
+    $('bRate').textContent=H.up.b||b.n?fmt(rate('b'),1):'–';
+    $('sRate').textContent=H.up.s||s.n?fmt(rate('s'),0):'–';
+    if(w.n)$('wD').textContent=fmt(w.n)+' edits across '+Object.keys(w.wikis).length+' wikis; '+fmt(w.bots/w.n*100)+'% made by bots.';
+    else if(!H.up.w)$('wD').textContent='No signal yet.';
+    if(b.n)$('bD').textContent=fmt(b.n)+' transactions carrying '+fmt(b.btc,2)+' BTC.';else if(!H.up.b)$('bD').textContent='No signal yet.';
+    if(s.n)$('sD').textContent=fmt(s.n)+' new posts. None has been read.';else if(!H.up.s)$('sD').textContent='No signal yet.';
+    var bits=[];
+    if(w.n)bits.push('<em>'+fmt(w.n)+'</em> Wikipedia edits');
+    if(b.n)bits.push('<em>'+fmt(b.n)+'</em> Bitcoin transactions moving <em>'+fmt(b.btc,2)+' BTC</em>');
+    if(s.n)bits.push('<em>'+fmt(s.n)+'</em> Bluesky posts');
+    $('since').innerHTML=bits.length?'In the <em>'+fmt(secs)+' seconds</em> since you opened this page: '+bits.join(', ')+'.'+
+      (w.n?' Edits to articles about asteroids, meteors or electricity: <em>'+fmt(w.rocks)+'</em>.':''):
+      'Waiting for the world to do something. It usually obliges within a second.';
+  }
+  setInterval(hoseNumbers,500);
+
+  /* ---------- operations log ---------- */
+  var seen={},polls={};
+  function log(tag,msg){
+    var k=tag+'|'+msg;if(seen[k])return;seen[k]=1;
+    var el=$('log'),d=document.createElement('div');
+    d.innerHTML='<time>'+new Date().toISOString().slice(11,19)+'</time><b>'+esc(tag)+'</b>'+esc(msg);
+    el.appendChild(d);while(el.children.length>8)el.removeChild(el.firstChild);
+  }
+  function logState(){
+    var g=state.grid,m=state.mix,f=state.freq,k=state.kp,x=state.xr,q=state.quakes,r=state.rail,n=state.neos;
+    if(g)log('GRID','carbon intensity '+fmt(g.intensity.actual!=null?g.intensity.actual:g.intensity.forecast)+' g/kWh, '+g.intensity.index);
+    if(m){var top=m.generationmix.slice().sort(function(a,b){return b.perc-a.perc});log('GRID',top[0].fuel+' leads on '+fmt(top[0].perc,1)+'%, then '+top[1].fuel+' on '+fmt(top[1].perc,1)+'%')}
+    if(n&&n.length)log('SKY',n.length+' objects passing today, nearest '+n[0].name+' at '+fmt(n[0].ld,1)+' lunar distances');
+    if(k)log('SUN','planetary Kp '+k[k.length-1].kp.toFixed(1)+(k[k.length-1].kp>=5?', geomagnetic storm':', quiet'));
+    if(x)log('SUN','X-ray flux class '+flareClass(x.now.flux));
+    if(q)q.slice(0,3).forEach(function(e){log('GROUND','magnitude '+fmt(e.mag,1)+', '+e.place)});
+    if(r)r.rows.slice(0,4).forEach(function(t){log('RAIL',t.std+' to '+t.to+(t.late?' expected '+t.etd:' on time'))});
+    if(f)log('HERTZ',f[f.length-1].frequency.toFixed(3)+' Hz at '+f[f.length-1].measurementTime.slice(11,19));
+  }
+  setInterval(function(){
+    var f=polls.freq?Math.max(0,30-Math.floor((Date.now()-polls.freq)/1000)):null;
+    $('nextPoll').textContent=f==null?'':'next frequency reading in '+f+' s';
+  },1000);
+
+  /* ---------- power flow ---------- */
+  var FUEL={wind:'#6ff7e8',gas:'#ff8fd0',nuclear:'#c28bff',solar:'#ffd36f',biomass:'#7ad98a',imports:'#7aa8ff',hydro:'#59c8ff',coal:'#a9b4cc',other:'#dbe7ff'};
+  var fc2=$('flow'),f2=fc2.getContext('2d'),parts=[],lanes=[],lastSpawn=0;
+  function setLanes(){
+    var m=state.mix;lanes=[];if(!m)return;
+    var rows=m.generationmix.filter(function(r){return r.perc>0}).sort(function(a,b){return b.perc-a.perc});
+    var H=fc2.height,gap=H/(rows.length+1);
+    rows.forEach(function(r,i){lanes.push({fuel:r.fuel,perc:r.perc,y:gap*(i+1),col:FUEL[r.fuel]||'#dbe7ff'})});
+  }
+  function bez(t,p0,p1,p2,p3){var u=1-t;return u*u*u*p0+3*u*u*t*p1+3*u*t*t*p2+t*t*t*p3}
+  function drawFlow(ts){
+    var W=fc2.width,H=fc2.height,x0=330,xc=W*0.62,yc=H/2,x1=W-250;
+    f2.clearRect(0,0,W,H);
+    f2.font='500 26px ui-monospace,Consolas,monospace';f2.textBaseline='middle';
+    if(!lanes.length){f2.fillStyle='#ffd36f';f2.fillText(state.mix===null&&$('stGrid').textContent==='NO SIGNAL'?'No signal from the grid.':'Awaiting the generation mix…',40,yc)}
+    lanes.forEach(function(l){
+      f2.strokeStyle='rgba(120,170,255,.13)';f2.lineWidth=Math.max(2,l.perc*0.9);f2.beginPath();f2.moveTo(x0,l.y);
+      f2.bezierCurveTo(x0+(xc-x0)*.55,l.y,x0+(xc-x0)*.55,yc,xc,yc);f2.stroke();
+      f2.fillStyle=l.col;f2.textAlign='right';f2.fillText(l.fuel.toUpperCase(),x0-110,l.y);
+      f2.fillStyle='#7f95c9';f2.fillText(fmt(l.perc,1)+'%',x0-14,l.y);
+    });
+    if(lanes.length){
+      f2.strokeStyle='rgba(120,170,255,.16)';f2.lineWidth=46;f2.beginPath();f2.moveTo(xc,yc);f2.lineTo(x1,yc);f2.stroke();
+      var pulse=reduce?0:6*Math.sin(ts/380);
+      f2.fillStyle='rgba(111,247,232,.12)';f2.beginPath();f2.arc(xc,yc,70+pulse,0,6.2832);f2.fill();
+      f2.strokeStyle='#6ff7e8';f2.lineWidth=3;f2.beginPath();f2.arc(xc,yc,52,0,6.2832);f2.stroke();
+      f2.fillStyle='#dbe7ff';f2.textAlign='center';f2.fillText('GB',xc,yc-14);f2.fillText('GRID',xc,yc+16);
+      f2.textAlign='left';f2.fillStyle='#dbe7ff';f2.fillText('YOUR KETTLE',x1+26,yc);
+      if(!reduce&&ts-lastSpawn>26){lastSpawn=ts;
+        var r=Math.random()*100,acc=0;for(var i=0;i<lanes.length;i++){acc+=lanes[i].perc;if(r<=acc){parts.push({l:lanes[i],t:0,s:.006+Math.random()*.006,j:(Math.random()-.5)*16});break}}}
+      f2.shadowBlur=14;
+      for(var k=parts.length-1;k>=0;k--){var p=parts[k];p.t+=p.s;
+        if(p.t>=2){parts.splice(k,1);continue}
+        var px,py;
+        if(p.t<1){px=bez(p.t,x0,x0+(xc-x0)*.55,x0+(xc-x0)*.55,xc);py=bez(p.t,p.l.y,p.l.y,yc,yc)+p.j*(1-p.t)}
+        else{px=xc+(x1-xc)*(p.t-1);py=yc+p.j*.9}
+        f2.fillStyle=p.l.col;f2.shadowColor=p.l.col;f2.beginPath();f2.arc(px,py,5,0,6.2832);f2.fill()}
+      f2.shadowBlur=0;
+    }
+    if(!reduce)requestAnimationFrame(drawFlow);
+  }
+
+  /* ---------- live waveform ---------- */
+  var wc=$('wave'),wx=wc.getContext('2d'),phase=0,lastT=0;
+  function drawWave(ts){
+    var W=wc.width,H=wc.height,f=state.freq,hz=f?f[f.length-1].frequency:null;
+    wx.clearRect(0,0,W,H);
+    if(hz!=null){
+      var dt=lastT?(ts-lastT)/1000:0;lastT=ts;
+      phase+=dt*6.2832*(1.2+(hz-50)*40);            /* drifts faster or slower with the real deviation from 50 */
+      var g=wx.createLinearGradient(0,0,W,0);g.addColorStop(0,'#c28bff');g.addColorStop(.5,'#6ff7e8');g.addColorStop(1,'#7aa8ff');
+      wx.strokeStyle=g;wx.lineWidth=4;wx.shadowColor='#6ff7e8';wx.shadowBlur=14;wx.beginPath();
+      for(var x=0;x<=W;x+=6){var y=H/2+Math.sin(x/W*6.2832*6+phase)*(H/2-16);if(x)wx.lineTo(x,y);else wx.moveTo(x,y)}
+      wx.stroke();wx.shadowBlur=0;
+    }
+    if(!reduce)requestAnimationFrame(drawWave);
+  }
+
+  /* ---------- globe ---------- */
+  var gc=$('globe'),gx=gc.getContext('2d'),rot=0;
+  function proj(lat,lon,R,cx,cy){var p=lat*Math.PI/180,l=(lon-rot)*Math.PI/180,tilt=0.38;
+    var x=Math.cos(p)*Math.sin(l),y=Math.sin(p),z=Math.cos(p)*Math.cos(l);
+    var y2=y*Math.cos(tilt)-z*Math.sin(tilt),z2=y*Math.sin(tilt)+z*Math.cos(tilt);
+    return {x:cx+x*R,y:cy-y2*R,v:z2>0}}
+  function subsolar(){var d=new Date(),start=Date.UTC(d.getUTCFullYear(),0,0),n=(d-start)/864e5;
+    return {lat:-23.44*Math.cos(6.2832*(n+10)/365.25),lon:-((d.getUTCHours()+d.getUTCMinutes()/60)-12)*15}}
+  function drawGlobe(ts){
+    var W=gc.width,H=gc.height,cx=W/2,cy=H/2,R=W/2-16,i,j,p,on;
+    gx.clearRect(0,0,W,H);
+    var bg=gx.createRadialGradient(cx-R*.3,cy-R*.35,R*.1,cx,cy,R);bg.addColorStop(0,'rgba(60,110,230,.30)');bg.addColorStop(1,'rgba(10,24,70,.55)');
+    gx.fillStyle=bg;gx.beginPath();gx.arc(cx,cy,R,0,6.2832);gx.fill();
+    gx.strokeStyle='rgba(120,170,255,.26)';gx.lineWidth=1.5;
+    for(i=-60;i<=60;i+=30){gx.beginPath();on=false;for(j=0;j<=360;j+=6){p=proj(i,j,R,cx,cy);if(p.v){if(on)gx.lineTo(p.x,p.y);else gx.moveTo(p.x,p.y);on=true}else on=false}gx.stroke()}
+    for(j=0;j<360;j+=30){gx.beginPath();on=false;for(i=-90;i<=90;i+=6){p=proj(i,j,R,cx,cy);if(p.v){if(on)gx.lineTo(p.x,p.y);else gx.moveTo(p.x,p.y);on=true}else on=false}gx.stroke()}
+    gx.strokeStyle='rgba(111,247,232,.55)';gx.lineWidth=2;gx.beginPath();gx.arc(cx,cy,R,0,6.2832);gx.stroke();
+    var s=subsolar();p=proj(s.lat,s.lon,R,cx,cy);
+    if(p.v){gx.fillStyle='#ffd36f';gx.shadowColor='#ffd36f';gx.shadowBlur=22;gx.beginPath();gx.arc(p.x,p.y,9,0,6.2832);gx.fill();gx.shadowBlur=0}
+    p=proj(54,-2,R,cx,cy);
+    if(p.v){gx.fillStyle='#ff8fd0';gx.shadowColor='#ff8fd0';gx.shadowBlur=16;gx.fillRect(p.x-7,p.y-7,14,14);gx.shadowBlur=0}
+    (state.quakes||[]).forEach(function(e,ix){
+      var q=proj(e.lat,e.lon,R,cx,cy);if(!q.v)return;
+      var ph=reduce?.5:((ts/1400+ix*.37)%1),r=6+Math.max(0,e.mag)*5;
+      gx.strokeStyle='rgba(111,247,232,'+(1-ph).toFixed(2)+')';gx.lineWidth=3;gx.beginPath();gx.arc(q.x,q.y,r*(.4+ph*1.6),0,6.2832);gx.stroke();
+      gx.fillStyle='#6ff7e8';gx.beginPath();gx.arc(q.x,q.y,4,0,6.2832);gx.fill();
+    });
+    if(!reduce){rot=(rot+0.25)%360;requestAnimationFrame(drawGlobe)}
+  }
+
+  /* ---------- radar ---------- */
+  var rc=$('radar'),rx=rc.getContext('2d'),sweep=0;
+  function ringR(ld,R){var t=Math.log10(Math.max(ld,0.3)/0.3)/Math.log10(300/0.3);return Math.min(1,Math.max(0,t))*R}
+  function drawRadar(){
+    var W=rc.width,H=rc.height,cx=W/2,cy=H/2,R=W/2-14;
+    rx.clearRect(0,0,W,H);
+    rx.lineWidth=1.5;rx.strokeStyle='rgba(120,170,255,.28)';
+    [1,10,100].forEach(function(ld){rx.beginPath();rx.arc(cx,cy,ringR(ld,R),0,6.2832);rx.stroke()});
+    rx.beginPath();rx.arc(cx,cy,R,0,6.2832);rx.stroke();
+    rx.beginPath();rx.moveTo(cx-R,cy);rx.lineTo(cx+R,cy);rx.moveTo(cx,cy-R);rx.lineTo(cx,cy+R);rx.strokeStyle='rgba(120,170,255,.12)';rx.stroke();
+    var g=rx.createConicGradient?rx.createConicGradient(sweep,cx,cy):null;
+    if(g){g.addColorStop(0,'rgba(111,247,232,.34)');g.addColorStop(.12,'rgba(111,247,232,0)');g.addColorStop(1,'rgba(111,247,232,0)');
+      rx.fillStyle=g;rx.beginPath();rx.moveTo(cx,cy);rx.arc(cx,cy,R,0,6.2832);rx.fill()}
+    rx.fillStyle='#fff';rx.beginPath();rx.arc(cx,cy,5,0,6.2832);rx.fill();
+    (state.neos||[]).forEach(function(o,i){
+      var ang=(i*2.39996)%6.2832,r=ringR(o.ld,R),x=cx+Math.cos(ang)*r,y=cy+Math.sin(ang)*r;
+      var lag=((sweep-ang)%6.2832+6.2832)%6.2832,glow=reduce?1:Math.max(.35,1-lag/6.2832);
+      var s=3+Math.min(9,Math.sqrt(o.dmax)/3);
+      rx.globalAlpha=glow;rx.fillStyle=o.haz?'#ff8fd0':'#6ff7e8';rx.shadowColor=rx.fillStyle;rx.shadowBlur=14;
+      rx.beginPath();rx.arc(x,y,s,0,6.2832);rx.fill();rx.shadowBlur=0;rx.globalAlpha=1;
+    });
+    if(!reduce){sweep=(sweep+0.012)%6.2832;requestAnimationFrame(drawRadar)}
+  }
+
+  /* ---------- assessment ---------- */
+  function renderAssess(){
+    var n=state.neos,m=state.mix,g=state.grid,parts=[];
+    if(n&&n.length){
+      var c=n[0],big=n.slice().sort(function(a,b){return b.dmax-a.dmax})[0];
+      $('aClosest').textContent=fmt(c.ld,1)+' LD';
+      $('aClosestD').textContent=c.name+', '+fmt(c.km)+' km from the nearest substation, give or take.';
+      $('aLargest').textContent='~'+fmt(big.dmax)+' m';
+      $('aLargestD').textContent=big.name+', passing at '+fmt(big.ld,1)+' lunar distances.';
+      parts.push('The closest catalogued object today, <em>'+esc(c.name)+'</em>, misses by <em>'+fmt(c.ld,1)+' lunar distances</em>');
+    }else if(n){$('aClosest').textContent='none';$('aClosestD').textContent='Nothing catalogued today.';$('aLargest').textContent='none';$('aLargestD').innerHTML='&nbsp;'}
+    else{$('aClosest').textContent='–';$('aClosestD').textContent='No signal.';$('aLargest').textContent='–';$('aLargestD').textContent='No signal.'}
+    if(m){
+      var top=m.generationmix.slice().sort(function(x,y){return y.perc-x.perc})[0];
+      $('aFuel').textContent=top.fuel.charAt(0).toUpperCase()+top.fuel.slice(1);
+      $('aFuelD').textContent=fmt(top.perc,1)+'% of generation in the current half-hour.';
+      parts.push('the grid is running mostly on <em>'+esc(top.fuel)+'</em>'+(g?' at <em>'+fmt(g.intensity.actual!=null?g.intensity.actual:g.intensity.forecast)+' gCO₂/kWh</em>':''));
+    }else{$('aFuel').textContent='–';$('aFuelD').textContent='No signal.'}
+    var more=[],f=state.freq,k=state.kp,q=state.quakes,rl=state.rail;
+    if(f)more.push('Mains frequency is <em>'+f[f.length-1].frequency.toFixed(3)+' Hz</em>.');
+    if(k)more.push('The Sun is '+(k[k.length-1].kp>=5?'<em>storming</em>':'quiet')+' at <em>Kp '+k[k.length-1].kp.toFixed(1)+'</em>.');
+    if(q&&q.length)more.push('The largest earthquake of the past hour was <em>magnitude '+fmt(q[0].mag,1)+'</em>, '+fmt(q[0].km)+' km from Charing Cross.');
+    if(state.tw&&state.tw.c)more.push('In Tunbridge Wells it is <em>'+fmt(state.tw.c.temperature_2m,1)+' \u00b0C</em> and '+wmo(state.tw.c.weather_code)+'.');
+    if(rl&&rl.rows.length){var lt=rl.rows.filter(function(x){return x.late}).length;
+      more.push(lt?'<em>'+lt+' of '+rl.rows.length+'</em> trains from there are late.':'Every train from there is on time.')}
+    $('verdict').innerHTML=(parts.length||more.length)?(parts.length?parts.join(', and ')+'. ':'')+more.join(' ')+' These facts are unrelated. The kettle is safe.':
+      'Every feed is silent. In the absence of data, the assessment is that the kettle is probably safe.';
+    var t=[];
+    if(g)t.push('CARBON INTENSITY '+fmt(g.intensity.actual!=null?g.intensity.actual:g.intensity.forecast)+' g/kWh ('+g.intensity.index.toUpperCase()+')');
+    if(m)m.generationmix.forEach(function(r){if(r.perc>0)t.push(r.fuel.toUpperCase()+' '+fmt(r.perc,1)+'%')});
+    if(n)n.slice(0,6).forEach(function(o){t.push(o.name.toUpperCase()+' MISSING BY '+fmt(o.ld,1)+' LD AT '+fmt(o.v,1)+' km/s')});
+    if(f)t.push('MAINS FREQUENCY '+f[f.length-1].frequency.toFixed(3)+' Hz');
+    if(k)t.push('PLANETARY Kp '+k[k.length-1].kp.toFixed(1));
+    if(state.xr)t.push('SOLAR X-RAY CLASS '+flareClass(state.xr.now.flux));
+    if(q&&q.length)t.push('M'+fmt(q[0].mag,1)+' '+q[0].place.toUpperCase());
+    if(rl)rl.rows.slice(0,4).forEach(function(x){t.push(x.std+' '+x.to.toUpperCase()+' '+(x.late?x.etd.toUpperCase():'ON TIME'))});
+    t.push('ASTEROIDS STRIKING THE GRID: 0','CORRELATION BETWEEN SKY AND SOCKET: NONE DETECTED','PLEASE CONTINUE TO USE ELECTRICITY RESPONSIBLY');
+    $('tick').textContent=t.join('  ·  ')+'  ·  ';
+  }
+  function render(){renderGrid();renderNeos();renderFreq();renderSun();renderQuakes();renderRail();renderUfo();renderTW();renderAssess();buildWeb();if(reduce)drawAds();Object.keys(N).forEach(function(k){if(N[k].parent&&N[k].parent!=='core'&&N[k].parent!=='WIRE'&&Math.random()<.5)spark(k)});if(reduce)drawWeb();setLanes();logState();if(reduce){drawRadar();drawFlow(0);drawWave(0);drawGlobe(0)}}
+
+  /* ---------- iridescent flecks ---------- */
+  var fc=$('flecks'),fx=fc.getContext('2d'),fl=[],DPR=Math.min(2,window.devicePixelRatio||1);
+  function sizeFlecks(){fc.width=innerWidth*DPR;fc.height=innerHeight*DPR;
+    var n=Math.round(Math.min(170,innerWidth*innerHeight/9000));fl=[];
+    for(var i=0;i<n;i++)fl.push({x:Math.random()*fc.width,y:Math.random()*fc.height,r:(Math.random()*1.6+.4)*DPR,
+      h:170+Math.random()*160,p:Math.random()*6.28,s:.004+Math.random()*.012,vx:(Math.random()-.5)*.12*DPR,vy:(-.05-Math.random()*.16)*DPR})}
+  function drawFlecks(){
+    fx.clearRect(0,0,fc.width,fc.height);
+    for(var i=0;i<fl.length;i++){var f=fl[i];f.p+=f.s;f.x+=f.vx;f.y+=f.vy;
+      if(f.y<-10){f.y=fc.height+10;f.x=Math.random()*fc.width}
+      if(f.x<-10)f.x=fc.width+10;if(f.x>fc.width+10)f.x=-10;
+      var a=.25+.55*(.5+.5*Math.sin(f.p)),hue=(f.h+40*Math.sin(f.p*.7))%360;
+      fx.fillStyle='hsla('+hue.toFixed(0)+',95%,74%,'+a.toFixed(2)+')';
+      fx.shadowColor='hsla('+hue.toFixed(0)+',100%,70%,.9)';fx.shadowBlur=8*DPR;
+      fx.beginPath();fx.arc(f.x,f.y,f.r,0,6.2832);fx.fill()}
+    fx.shadowBlur=0;
+    if(!reduce)requestAnimationFrame(drawFlecks);
+  }
+  sizeFlecks();drawFlecks();addEventListener('resize',function(){sizeFlecks();if(reduce)drawFlecks()});
+
+  drawRadar();requestAnimationFrame(drawFlow);requestAnimationFrame(drawWave);requestAnimationFrame(drawGlobe);
+  log('SYSTEM','correlation centre online, nine feeds requested');
+  openWiki();openBitcoin();openBluesky();requestAnimationFrame(drawRain);
+  loadGallery();loadLive();loadCrew();setInterval(loadLive,10*60*1000);
+  buildWeb();requestAnimationFrame(drawWeb);requestAnimationFrame(drawAds);adsNumbers();setInterval(function(){var k=Object.keys(N).filter(function(x){return N[x].parent&&N[x].parent!=='core'&&N[x].parent!=='WIRE'});if(k.length)spark(k[Math.floor(Math.random()*k.length)])},900);
+  loadTW();loadTWRail();setInterval(loadTW,10*60*1000);setInterval(loadTWRail,60*1000);
+  loadGrid();loadNeos();loadFreq();loadSun();loadQuakes();loadRail();
+  setInterval(loadGrid,5*60*1000);setInterval(loadFreq,30*1000);setInterval(loadSun,10*60*1000);setInterval(loadQuakes,2*60*1000);setInterval(loadRail,60*1000);
+})();
+</script>
+</body>
+</html>
