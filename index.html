@@ -156,6 +156,7 @@
   .nosig{color:var(--warn);font:500 13px/1.5 var(--mono)}
   footer{margin-top:20px;font:500 11.5px/1.7 var(--mono);color:var(--faint)}
   footer a{color:var(--dim)}
+  .cap a{color:var(--c1)}
   .ticker{position:fixed;left:0;right:0;bottom:0;z-index:2;border-top:1px solid var(--line);background:rgba(4,11,31,.86);
     font:500 12px/34px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden}
   .ticker div{display:inline-block;padding-left:100%;animation:tick 70s linear infinite}
@@ -255,6 +256,27 @@
           <canvas id="cz" width="800" height="480" role="img" aria-label="The number of digits in a number as it is repeatedly halved if even, or tripled and increased by one if odd, until it reaches one."></canvas>
           <div class="num" id="czN">&nbsp;</div>
           <div class="cap">Halve it if even; triple it and add one if odd; repeat. Everything anyone has tried ends at 1. Each number here is 60 digits long and chosen at random, so it has almost certainly never been tested by anyone before. *None has let us down. There is no prize, only the respect of your peers.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hOwn">
+      <h2 id="hOwn">The proprietor's own research <span>three papers by P. G. Harrald, running</span></h2>
+      <div class="ops">
+        <div>
+          <div class="stat"><div class="k">Devices of Difference</div><div class="v" id="ddV">&ndash;</div><div class="d" id="ddD">&nbsp;</div></div>
+          <canvas id="dod" width="800" height="480" role="img" aria-label="A crowd of dots that begins in the centre speaking one language and disperses into groups, one colour per language."></canvas>
+          <div class="cap">Everyone starts in the middle speaking one language. When two speakers meet and say the same word, neither knows who should give way, so a rare word pays better than a common one. New words therefore invade, the crowd scatters, and the average payoff climbs towards 1 &minus; 1/(2k) for k words, as the paper proves. When the vocabulary is full the tower falls and we begin again.</div>
+        </div>
+        <div>
+          <div class="stat"><div class="k">Schur Meets Downs</div><div class="v" id="rvV">&ndash;</div><div class="d" id="rvD">&nbsp;</div></div>
+          <canvas id="riv" width="400" height="240" role="img" aria-label="A river diagram: voters are spread left to right by opinion, time runs downwards, and each colour is the party a voter currently backs."></canvas>
+          <div class="cap">Four thousand voters on a line from left to right, eighty candidates, time running down the page. A vote counts for more in a bigger party, so eighty streams braid into a few rivers. At these settings it is nearly always three. Every so often a tenth of the electorate changes sides, to see whether the same parties come back. The full version is <a href="https://claude.ai/artifact/S8JtqR1fchkxcxjFXwoSzS" target="_blank" rel="noopener">The Alignment River</a>.</div>
+        </div>
+        <div>
+          <div class="stat"><div class="k">Laughing at Rivals</div><div class="v" id="lkV">&ndash;</div><div class="d" id="lkD">&nbsp;</div></div>
+          <canvas id="lek" width="800" height="480" role="img" aria-label="Males as dots gathering around females, who are diamonds with a cone of view. Rings mark feats that succeed or fail, and lines run from a laughing male to the rival he is laughing at."></canvas>
+          <div class="cap">Males (dots, brighter for greater prowess) gather round females (diamonds, with their field of view). Each attempts feats: a green ring is a success, a red ring a failure. A nearby rival may laugh at a failure, shown as a line, and any female in earshot turns to look. This is the paper's arena at just over half size, with the mating and inheritance left out.</div>
         </div>
       </div>
     </section>
@@ -437,6 +459,7 @@
     People in space: a community-maintained list.
     Holography: J. Maldacena, "The Large N Limit of Superconformal Field Theories and Supergravity" (1997); S. Ryu and T. Takayanagi (2006). Neither is responsible.
     Video view counts: the Return YouTube Dislike public API, which is unofficial and cached.
+    The proprietor's research: P. G. Harrald, "Numbers Externalities" (PhD thesis, Simon Fraser University, 1994), and the manuscripts "Devices of Difference", "Schur Meets Downs" and "Laughing at Rivals".
     Three bodies: the figure-of-eight orbit was found numerically by C. Moore (1993) and proved to exist by A. Chenciner and R. Montgomery (2000).
     Tunbridge Wells weather and air quality: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>. Local facts: Wikipedia, Visit Tunbridge Wells, KentOnline and the V&amp;A.
     Firehose: <a href="https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams" rel="noopener">Wikimedia EventStreams</a>, the Blockchain.com unconfirmed-transaction socket and the Bluesky Jetstream (counts only, no post content is shown).
@@ -1082,6 +1105,108 @@
     $('ytCatch').textContent=(g0===0&&g1===0)?'not yet':(lead>0&&g1>g0)?'in '+fmt(lead/((g1-g0)/days)/365.25,1)+' years':lead>0?'never':'already has';
   }
 
+
+  /* ---------- the proprietor's own research: three models from his papers ---------- */
+
+  /* Devices of Difference: token frequencies under negative frequency dependence, fitness of token i = W - f_i (W - V), with W = 1 and V = 1/2 */
+  var DD={N:260,K:12,c:$('dod'),towers:0};DD.x=DD.c.getContext('2d');
+  function ddInit(){DD.ag=[];DD.cnt=[];for(var i=0;i<DD.K;i++)DD.cnt.push(0);DD.cnt[0]=DD.N;DD.towers++;DD.full=0;
+    for(i=0;i<DD.N;i++){var a=Math.random()*6.2832,r=Math.sqrt(Math.random())*52;DD.ag.push({t:0,x:400+Math.cos(a)*10,y:240+Math.sin(a)*10,ox:Math.cos(a)*r,oy:Math.sin(a)*r})}}
+  function ddTick(){
+    var i,a,b,fa,fb,k=0,hh=0;
+    for(i=0;i<14;i++){a=DD.ag[Math.floor(Math.random()*DD.N)];b=DD.ag[Math.floor(Math.random()*DD.N)];
+      fa=1-.5*DD.cnt[a.t]/DD.N;fb=1-.5*DD.cnt[b.t]/DD.N;
+      if(fb>fa&&Math.random()<(fb-fa)/.5){DD.cnt[a.t]--;a.t=b.t;DD.cnt[a.t]++}}
+    if(Math.random()<.05){var free=[];for(i=0;i<DD.K;i++)if(!DD.cnt[i])free.push(i);          /* a new word is coined */
+      if(free.length){a=DD.ag[Math.floor(Math.random()*DD.N)];DD.cnt[a.t]--;a.t=free[Math.floor(Math.random()*free.length)];DD.cnt[a.t]++}}
+    for(i=0;i<DD.K;i++){if(DD.cnt[i])k++;hh+=DD.cnt[i]*DD.cnt[i]/(DD.N*DD.N)}
+    $('ddV').textContent=k===1?'1 language':k+' languages';
+    $('ddD').textContent='Average payoff '+(1-.5*hh).toFixed(3)+'; the theorem allows '+(1-1/(2*k)).toFixed(3)+' with '+k+(k===1?' word':' words')+'. Tower number '+fmt(DD.towers)+'.';
+    if(k===DD.K&&hh<1/DD.K+.012){if(++DD.full>250)ddInit()}
+    if(reduce)ddDraw();
+  }
+  function ddDraw(){
+    var x=DD.x,i,e=reduce?1:.05;x.clearRect(0,0,800,480);x.globalCompositeOperation='lighter';
+    for(i=0;i<DD.N;i++){var g=DD.ag[i],single=DD.cnt[g.t]===DD.N,an=g.t/DD.K*6.2832-1.5708,tx=400+(single?0:Math.cos(an)*250)+g.ox*(single?1.6:1),ty=240+(single?0:Math.sin(an)*160)+g.oy*(single?1.6:.8);
+      g.x+=(tx-g.x)*e;g.y+=(ty-g.y)*e;
+      x.fillStyle='hsl('+(g.t*30+170)%360+',90%,68%)';x.beginPath();x.arc(g.x,g.y,3.4,0,6.2832);x.fill()}
+    x.globalCompositeOperation='source-over';
+  }
+
+  /* Schur Meets Downs: the rule of The Alignment River, at r = 1.81, breadth 0.30, fuzziness 0.05 */
+  var RV={N:4000,K:80,W:400,r:1.81,breadth:.3,fuzz:.05,c:$('riv'),n:0};RV.cx=RV.c.getContext('2d');RV.row=RV.cx.createImageData(400,1);
+  function rvPow(v){return v>0?Math.pow(v,RV.r):0}
+  function rvGauss(){return (Math.random()+Math.random()+Math.random()+Math.random()-2)*1.7320508}
+  function rvInit(){var N=RV.N,K=RV.K,i,k,xs=[];RV.x=new Float32Array(N);RV.al=new Int32Array(N);RV.p=new Float32Array(K);RV.cn=new Float64Array(K);RV.sx=new Float64Array(K);RV.sxx=new Float64Array(K);RV.lo=new Float32Array(K);RV.hi=new Float32Array(K);
+    for(k=0;k<K;k++)RV.p[k]=(k+.5)/K;for(i=0;i<N;i++)xs.push(Math.random());xs.sort(function(a,b){return a-b});
+    for(i=0;i<N;i++){RV.x[i]=xs[i];k=Math.min(K-1,Math.floor(xs[i]*K));RV.al[i]=k;RV.cn[k]++;RV.sx[k]+=xs[i];RV.sxx[k]+=xs[i]*xs[i]}
+    RV.at=new Int32Array(RV.W);i=0;for(var px=0;px<RV.W;px++){var t=(px+.5)/RV.W;while(i<N-1&&RV.x[i]<t)i++;RV.at[px]=i}
+    RV.cx.fillStyle='#050b22';RV.cx.fillRect(0,0,400,240);RV.n++;RV.born=Date.now();RV.shock=Date.now()}
+  function rvMove(i,m){var k=RV.al[i],xi=RV.x[i];RV.cn[k]--;RV.sx[k]-=xi;RV.sxx[k]-=xi*xi;RV.cn[m]++;RV.sx[m]+=xi;RV.sxx[m]+=xi*xi;RV.al[i]=m}
+  function rvAlive(){var a=[];for(var k=0;k<RV.K;k++)if(RV.cn[k]>0)a.push(k);return a}
+  function rvSpan(k){var n=RV.cn[k];if(n<=0){RV.lo[k]=RV.hi[k]=RV.p[k];return}var mu=RV.sx[k]/n,sd=Math.sqrt(Math.max(0,RV.sxx[k]/n-mu*mu));RV.lo[k]=Math.min(RV.p[k],mu-RV.breadth*sd);RV.hi[k]=Math.max(RV.p[k],mu+RV.breadth*sd)}
+  function rvSweep(M){
+    while(M>0){
+      var A=rvAlive(),L=A.length,F=new Float64Array(L),gain=new Float64Array(L),d=new Float64Array(L),S=0,j,changed=false,budget=400;
+      for(j=0;j<L;j++){F[j]=rvPow(RV.cn[A[j]]);S+=F[j];gain[j]=rvPow(RV.cn[A[j]]+1)-F[j];rvSpan(A[j])}
+      while(M>0&&!changed&&budget-->0){M--;
+        var i=Math.floor(Math.random()*RV.N),xi=RV.x[i],k=RV.al[i],ub=0,dk=0;
+        for(j=0;j<L;j++){var m=A[j],lo=RV.lo[m],hi=RV.hi[m],e=RV.fuzz*rvGauss();lo+=e;hi+=e;var dd=xi<lo?lo-xi:xi>hi?xi-hi:0;d[j]=dd;ub-=F[j]*dd;if(m===k)dk=dd}
+        ub/=S;
+        var best=-1,bv=(rvPow(RV.cn[k])-rvPow(RV.cn[k]-1))*(-dk-ub)+1e-12,v;
+        for(j=0;j<L;j++){if(A[j]===k)continue;v=gain[j]*(-d[j]-ub);if(v>bv){bv=v;best=A[j]}}
+        var near=Math.min(RV.K-1,Math.floor(xi*RV.K));
+        if(RV.cn[near]===0){v=-Math.abs(xi-RV.p[near])-ub;if(v>bv){bv=v;best=near}}
+        if(best>=0){var born=RV.cn[best]===0;rvMove(i,best);if(RV.cn[k]===0||born)changed=true}}}
+  }
+  function rvCol(k){var t=k/(RV.K-1)*2,a=t<1?[255,90,110]:[236,232,220],b=t<1?[236,232,220]:[80,140,255],u=t<1?t:t-1,dim=(k%2)?.72:1;
+    return [Math.round((a[0]+(b[0]-a[0])*u)*dim),Math.round((a[1]+(b[1]-a[1])*u)*dim),Math.round((a[2]+(b[2]-a[2])*u)*dim)]}
+  function rvTick(){
+    var now=Date.now(),A,i;
+    if(now-RV.born>150000)rvInit();
+    else if(now-RV.shock>25000){A=rvAlive();for(i=0;i<RV.N;i++)if(Math.random()<.1)rvMove(i,A[Math.floor(Math.random()*A.length)]);RV.shock=now;RV.shocks=(RV.shocks||0)+1}
+    rvSweep(400);
+    RV.cx.drawImage(RV.c,0,-1);var dt=RV.row.data;
+    for(var px=0;px<RV.W;px++){var c=rvCol(RV.al[RV.at[px]]);dt[4*px]=c[0];dt[4*px+1]=c[1];dt[4*px+2]=c[2];dt[4*px+3]=255}
+    RV.cx.putImageData(RV.row,0,239);
+    if((RV.f=(RV.f||0)+1)%8===0){A=rvAlive();var hh=0,top=0;A.forEach(function(k){var sh=RV.cn[k]/RV.N;hh+=sh*sh;if(sh>top)top=sh});
+      $('rvV').textContent=A.length+(A.length===1?' party':' parties');
+      $('rvD').textContent='Effective number '+(1/hh).toFixed(1)+'; the largest holds '+Math.round(top*100)+'%. Electorate number '+fmt(RV.n)+'.'}
+  }
+
+  /* Laughing at Rivals: movement, feats, looking, laughter and turning as in the paper; 60 males and 6 females in a dish of diameter 15 */
+  var LK={c:$('lek'),laughs:0,turns:0,seen:0};LK.x=LK.c.getContext('2d');
+  function lkInit(){LK.m=[];LK.f=[];var i,a,r;
+    for(i=0;i<60;i++){a=Math.random()*6.2832;r=Math.sqrt(Math.random())*7.2;LK.m.push({x:Math.cos(a)*r,y:Math.sin(a)*r,a:Math.random()*.06,q:Math.random(),l:Math.random(),mock:0,feat:0})}
+    for(i=0;i<6;i++){a=Math.random()*6.2832;r=Math.sqrt(Math.random())*5.5;LK.f.push({x:Math.cos(a)*r,y:Math.sin(a)*r,dir:Math.random()*6.2832})}}
+  function lkClamp(o){var r=Math.sqrt(o.x*o.x+o.y*o.y);if(r>7.4){o.x*=7.4/r;o.y*=7.4/r}}
+  function lkTick(){
+    var M=LK.m,Fm=LK.f,i,j,dx,dy,d,arrows=[],heard=[];
+    M.forEach(function(m,i){var fx=0,fy=0;
+      for(j=0;j<Fm.length;j++){dx=Fm[j].x-m.x;dy=Fm[j].y-m.y;d=Math.max(.2,Math.sqrt(dx*dx+dy*dy));fx+=m.a*dx/(d*d);fy+=m.a*dy/(d*d)}
+      for(j=0;j<M.length;j++)if(j!==i){dx=m.x-M[j].x;dy=m.y-M[j].y;d=Math.sqrt(dx*dx+dy*dy);if(d<1){d=Math.max(.2,d);fx+=.003*dx/(d*d);fy+=.003*dy/(d*d)}}
+      m.nx=m.x+fx+(Math.random()-.5)*.06;m.ny=m.y+fy+(Math.random()-.5)*.06});
+    M.forEach(function(m){m.x=m.nx;m.y=m.ny;lkClamp(m);m.feat=Math.random()<.5?(Math.random()<m.q?1:-1):0});
+    Fm.forEach(function(f){f.x+=(Math.random()-.5)*.08;f.y+=(Math.random()-.5)*.08;lkClamp(f);f.dir+=(Math.random()-.5)*.6;f.heard=[]});
+    Fm.forEach(function(f){M.forEach(function(m){if(m.feat<0){dx=m.x-f.x;dy=m.y-f.y;d=Math.sqrt(dx*dx+dy*dy);
+      var da=Math.atan2(dy,dx)-f.dir;da=Math.atan2(Math.sin(da),Math.cos(da));if(d<3&&Math.abs(da)<Math.PI/4)LK.seen++}})});
+    M.forEach(function(m,i){if(m.feat<0)M.forEach(function(o,j){if(j!==i){dx=o.x-m.x;dy=o.y-m.y;if(dx*dx+dy*dy<4&&Math.random()<o.l){arrows.push([o,m]);LK.laughs++;m.mock++;
+      Fm.forEach(function(f){var ex=o.x-f.x,ey=o.y-f.y;if(ex*ex+ey*ey<16)f.heard.push(o)})}}})});
+    Fm.forEach(function(f){if(f.heard.length){var o=f.heard[Math.floor(Math.random()*f.heard.length)];f.dir=Math.atan2(o.y-f.y,o.x-f.x);f.turned=3;LK.turns++}else if(f.turned)f.turned--});
+    var x=LK.x,S=30,X=function(v){return 400+v*S*1.55},Y=function(v){return 240+v*S};
+    x.clearRect(0,0,800,480);x.strokeStyle='rgba(122,168,255,.25)';x.lineWidth=1.5;x.beginPath();x.ellipse(400,240,7.5*S*1.55,7.5*S,0,0,6.2832);x.stroke();
+    Fm.forEach(function(f){x.fillStyle=f.turned?'rgba(255,211,111,.16)':'rgba(194,139,255,.12)';x.beginPath();x.moveTo(X(f.x),Y(f.y));
+      for(var a=-Math.PI/4;a<=Math.PI/4+.01;a+=Math.PI/16)x.lineTo(X(f.x+Math.cos(f.dir+a)*3),Y(f.y+Math.sin(f.dir+a)*3));x.closePath();x.fill()});
+    x.strokeStyle='rgba(255,211,111,.8)';x.lineWidth=1.5;arrows.forEach(function(a){x.beginPath();x.moveTo(X(a[0].x),Y(a[0].y));x.lineTo(X(a[1].x),Y(a[1].y));x.stroke()});
+    M.forEach(function(m){x.fillStyle='hsl(190,80%,'+(30+m.q*50).toFixed(0)+'%)';x.beginPath();x.arc(X(m.x),Y(m.y),4.5,0,6.2832);x.fill();
+      if(m.feat){x.strokeStyle=m.feat>0?'#6ff7b0':'#ff5a6e';x.lineWidth=2;x.beginPath();x.arc(X(m.x),Y(m.y),9,0,6.2832);x.stroke()}});
+    Fm.forEach(function(f){x.fillStyle='#ff8fd0';x.save();x.translate(X(f.x),Y(f.y));x.rotate(.7854);x.fillRect(-6,-6,12,12);x.restore()});
+    var butt=0;for(i=1;i<M.length;i++)if(M[i].mock>M[butt].mock)butt=i;
+    $('lkV').textContent=fmt(LK.laughs)+(LK.laughs===1?' laugh':' laughs');
+    $('lkD').textContent=fmt(LK.turns)+' female heads turned; '+fmt(LK.seen)+' failures witnessed. Most laughed at: male '+(butt+1)+', prowess '+M[butt].q.toFixed(2)+', '+fmt(M[butt].mock)+' times.';
+  }
+  function ownFrame(){ddDraw();requestAnimationFrame(ownFrame)}
+
   /* ---------- the firehose: three real-time streams ---------- */
   var H={w:{n:0,t:[],bots:0,wikis:{},rocks:0},b:{n:0,t:[],btc:0},s:{n:0,t:[]},up:{w:false,b:false,s:false}},t0=Date.now();
   var rc2=$('rain'),r2=rc2.getContext('2d'),drops=[],LCOL={w:'#6ff7e8',b:'#ffd36f',s:'#7aa8ff'},lastFeed=0;
@@ -1367,7 +1492,7 @@
   log('SYSTEM','correlation centre online, nine feeds requested');
   openWiki();openBitcoin();openBluesky();requestAnimationFrame(drawRain);
   loadGallery();loadLive();loadCrew();setInterval(loadLive,10*60*1000);
-  buildWeb();requestAnimationFrame(drawWeb);requestAnimationFrame(drawAds);adsNumbers();pnTick();rhTick();czTick();setInterval(pnTick,reduce?2000:350);setInterval(rhTick,reduce?1000:50);setInterval(czTick,reduce?6000:1800);loadYt();setInterval(loadYt,60000);tbInit();tbNumbers();if(!reduce)requestAnimationFrame(drawTb);setInterval(function(){var k=Object.keys(N).filter(function(x){return N[x].parent&&N[x].parent!=='core'&&N[x].parent!=='WIRE'});if(k.length)spark(k[Math.floor(Math.random()*k.length)])},900);
+  buildWeb();requestAnimationFrame(drawWeb);requestAnimationFrame(drawAds);adsNumbers();pnTick();rhTick();czTick();setInterval(pnTick,reduce?2000:350);setInterval(rhTick,reduce?1000:50);setInterval(czTick,reduce?6000:1800);loadYt();setInterval(loadYt,60000);ddInit();ddTick();setInterval(ddTick,reduce?600:100);if(!reduce)requestAnimationFrame(ownFrame);rvInit();rvTick();setInterval(rvTick,reduce?400:70);lkInit();lkTick();setInterval(lkTick,reduce?1500:280);tbInit();tbNumbers();if(!reduce)requestAnimationFrame(drawTb);setInterval(function(){var k=Object.keys(N).filter(function(x){return N[x].parent&&N[x].parent!=='core'&&N[x].parent!=='WIRE'});if(k.length)spark(k[Math.floor(Math.random()*k.length)])},900);
   loadTW();loadTWRail();setInterval(loadTW,10*60*1000);setInterval(loadTWRail,60*1000);
   loadGrid();loadNeos();loadFreq();loadSun();loadQuakes();loadRail();
   setInterval(loadGrid,5*60*1000);setInterval(loadFreq,30*1000);setInterval(loadSun,10*60*1000);setInterval(loadQuakes,2*60*1000);setInterval(loadRail,60*1000);
