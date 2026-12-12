@@ -109,6 +109,16 @@
   .live figcaption{font:500 11.5px/1.5 var(--mono);color:var(--dim);margin-top:8px}
   .live figcaption b{display:block;color:var(--ink);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
   .alien{display:grid;gap:16px}
+  .ops{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  @media (max-width:980px){.ops{grid-template-columns:1fr}}
+  .ops canvas{width:100%;aspect-ratio:5/3;display:block;border:1px solid rgba(122,168,255,.16);border-radius:8px;margin:8px 0 10px}
+  .ops .num{font:500 11px/1.5 var(--mono);color:var(--c2);word-break:break-all;min-height:3em}
+  .yt{display:grid;grid-template-columns:1.4fr 1fr;gap:24px;align-items:start}
+  @media (max-width:980px){.yt{grid-template-columns:1fr}}
+  .ytrow{margin:0 0 14px}
+  .ytrow .lab{display:flex;justify-content:space-between;font:500 12px/1.6 var(--mono);color:var(--dim)}
+  .ytrow .lab b{color:var(--ink,#dbe7ff);font-weight:600}
+  .ytbar{height:22px;border-radius:4px;min-width:2px;transition:width 1s}
   #boot{position:fixed;inset:0;z-index:99;background:#020617;display:flex;align-items:center;justify-content:center;transition:opacity .9s;cursor:pointer}
   #boot.gone{opacity:0;pointer-events:none}
   #boot .box{width:min(760px,92vw);font:500 14px/1.9 var(--mono);color:#8fa6d8}
@@ -225,6 +235,42 @@
           <div class="cap">There is no usable formula for three bodies under gravity, so we do what everyone does: take very small steps (0.002 time units at most, shorter when two bodies come close, with gravity softened at point-blank range so nothing divides by zero) and hope. With equal masses the bodies would chase one another round a figure of eight for ever, a genuine solution found in 1993. We instead weigh them by the share of wind, gas and nuclear in the grid, so they do not.</div>
         </div>
       </div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hOps">
+      <h2 id="hOps">Open problems desk <span>closed, approximately</span></h2>
+      <div class="ops">
+        <div>
+          <div class="stat"><div class="k">P versus NP</div><div class="v" id="pnV">&ndash;</div><div class="d" id="pnD">&nbsp;</div></div>
+          <canvas id="pnp" width="800" height="480" role="img" aria-label="Scatter chart: the effort needed to solve each logic puzzle against its size, with a fitted line."></canvas>
+          <div class="cap">Your browser is solving random logic puzzles (3-SAT, at the ratio of 4.26 clauses per variable where they are hardest) and plotting the effort against the size. The vertical scale doubles at each gridline, so a straight line means exponential effort. *This proves nothing: a cleverer method may exist, which is the entire question. Prize unclaimed: $1,000,000.</div>
+        </div>
+        <div>
+          <div class="stat"><div class="k">The Riemann hypothesis</div><div class="v" id="rhV">&ndash;</div><div class="d" id="rhD">&nbsp;</div></div>
+          <canvas id="rh" width="800" height="480" role="img" aria-label="A scrolling trace of the Riemann-Siegel Z function; each crossing of the centre line is a zero of the zeta function."></canvas>
+          <div class="cap">The trace is the zeta function along the critical line; every crossing of the centre is a zero exactly where Riemann said it would be. We compare our tally with the formula for how many zeros there ought to be at all, on the line or off it. *They agree as far as we have climbed. Infinitely many remain. Prize unclaimed: $1,000,000.</div>
+        </div>
+        <div>
+          <div class="stat"><div class="k">The Collatz conjecture</div><div class="v" id="czV">&ndash;</div><div class="d" id="czD">&nbsp;</div></div>
+          <canvas id="cz" width="800" height="480" role="img" aria-label="The number of digits in a number as it is repeatedly halved if even, or tripled and increased by one if odd, until it reaches one."></canvas>
+          <div class="num" id="czN">&nbsp;</div>
+          <div class="cap">Halve it if even; triple it and add one if odd; repeat. Everything anyone has tried ends at 1. Each number here is 60 digits long and chosen at random, so it has almost certainly never been tested by anyone before. *None has let us down. There is no prize, only the respect of your peers.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hYt">
+      <h2 id="hYt">Astley v. Earth, Wind &amp; Fire <span>a matter of record</span></h2>
+      <div class="yt">
+        <div id="ytBars"><span class="nosig">awaiting the count</span></div>
+        <div class="assess" style="grid-template-columns:repeat(2,1fr)">
+          <div class="stat"><div class="k">Astley's lead</div><div class="v" id="ytLead">&ndash;</div><div class="d">Views of &ldquo;Never Gonna Give You Up&rdquo; over views of &ldquo;September&rdquo;.</div></div>
+          <div class="stat"><div class="k">Ratio</div><div class="v" id="ytRatio">&ndash;</div><div class="d">Rickrolls per night remembered.</div></div>
+          <div class="stat"><div class="k">Since you arrived</div><div class="v" id="ytGain">&ndash;</div><div class="d" id="ytGainD">New views of each while this page has been open.</div></div>
+          <div class="stat"><div class="k">September catches up</div><div class="v" id="ytCatch">&ndash;</div><div class="d">At the rates observed since you arrived.</div></div>
+        </div>
+      </div>
+      <div class="cap">The official YouTube videos of each, counted once a minute. The figures come from an unofficial public counter that refreshes when it feels like it, so they can sit still for some time. We have not asked how many of Mr Astley's views were voluntary.</div>
     </section>
 
     <section class="panel wide" aria-labelledby="hHose">
@@ -390,6 +436,7 @@
     Night sky photographs: the <a href="https://images.nasa.gov/" rel="noopener">NASA Image and Video Library</a>. Live images: NASA SDO, ESA/NASA SOHO and NOAA.
     People in space: a community-maintained list.
     Holography: J. Maldacena, "The Large N Limit of Superconformal Field Theories and Supergravity" (1997); S. Ryu and T. Takayanagi (2006). Neither is responsible.
+    Video view counts: the Return YouTube Dislike public API, which is unofficial and cached.
     Three bodies: the figure-of-eight orbit was found numerically by C. Moore (1993) and proved to exist by A. Chenciner and R. Montgomery (2000).
     Tunbridge Wells weather and air quality: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>. Local facts: Wikipedia, Visit Tunbridge Wells, KentOnline and the V&amp;A.
     Firehose: <a href="https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams" rel="noopener">Wikimedia EventStreams</a>, the Blockchain.com unconfirmed-transaction socket and the Bluesky Jetstream (counts only, no post content is shown).
@@ -921,6 +968,7 @@
       ['Handshake: the ground',pill('stQuake')],
       ['Handshake: Southeastern',pill('stRail')],
       ['Opening the firehose',pill('stWire')],
+      ['Settling P versus NP','PENDING',1],
       ['Searching for correlations','NONE FOUND',1],
       ['Checking kettle','SAFE']];
     function close(){if(done)return;done=true;bt.className='gone';setTimeout(function(){if(bt.parentNode)bt.parentNode.removeChild(bt)},1000);
@@ -937,6 +985,102 @@
     bt.onclick=close;addEventListener('keydown',close);
     setTimeout(line,500);
   })();
+
+
+  /* ---------- open problems desk: three real computations, run in the visitor's browser ---------- */
+  function opsAxes(c,x){x.clearRect(0,0,c.width,c.height);x.strokeStyle='rgba(122,168,255,.14)';x.lineWidth=1}
+
+  /* P versus NP: DPLL search on random 3-SAT at the hard ratio; effort = number of branches explored */
+  var PN={pts:[],n:10,c:$('pnp')};PN.x=PN.c.getContext('2d');
+  function satInst(n){var m=Math.round(4.26*n),C=[],i,a,b,c;
+    for(i=0;i<m;i++){a=1+Math.floor(Math.random()*n);do{b=1+Math.floor(Math.random()*n)}while(b===a);do{c=1+Math.floor(Math.random()*n)}while(c===a||c===b);
+      C.push([Math.random()<.5?a:-a,Math.random()<.5?b:-b,Math.random()<.5?c:-c])}
+    return C}
+  function satSolve(n,C,cap){var A=new Int8Array(n+1),nodes=0,trail=[];
+    function prop(){var ch=true,i,j;while(ch){ch=false;for(i=0;i<C.length;i++){var c=C[i],un=0,last=0,sat=false;
+        for(j=0;j<3;j++){var l=c[j],v=A[l<0?-l:l];if(v===0){un++;last=l}else if((v>0)===(l>0)){sat=true;break}}
+        if(sat)continue;if(un===0)return false;if(un===1){A[last<0?-last:last]=last>0?1:-1;trail.push(last<0?-last:last);ch=true}}}
+      return true}
+    function rec(){if(++nodes>cap)return null;var mark=trail.length,i,v=0,sg,r;
+      if(prop()){for(i=1;i<=n;i++)if(A[i]===0){v=i;break}
+        if(!v)return true;
+        for(sg=1;sg>=-1;sg-=2){A[v]=sg;trail.push(v);r=rec();if(r!==false)return r;while(trail[trail.length-1]!==v)A[trail.pop()]=0;A[trail.pop()]=0}}
+      while(trail.length>mark)A[trail.pop()]=0;return false}
+    var res=rec();return {sat:res,nodes:nodes}}
+  function pnTick(){
+    var r=satSolve(PN.n,satInst(PN.n),40000);
+    if(r.sat!==null){PN.pts.push([PN.n,Math.log(r.nodes)/Math.LN2]);if(PN.pts.length>600)PN.pts.shift()}
+    PN.total=(PN.total||0)+1;PN.n=PN.n>=60?10:PN.n+5;
+    var k=PN.pts.length,sx=0,sy=0,sxx=0,sxy=0,i,slope=null,icpt=0;
+    for(i=0;i<k;i++){sx+=PN.pts[i][0];sy+=PN.pts[i][1];sxx+=PN.pts[i][0]*PN.pts[i][0];sxy+=PN.pts[i][0]*PN.pts[i][1]}
+    if(k>=22){slope=(k*sxy-sx*sy)/(k*sxx-sx*sx);icpt=(sy-slope*sx)/k}
+    var c=PN.c,x=PN.x,W=c.width,Ht=c.height,L=88,B=44,X=function(n){return L+(n-8)/(62-8)*(W-L-16)},Y=function(v){return Ht-B-v/14*(Ht-B-14)};
+    opsAxes(c,x);x.font='500 18px ui-monospace,Consolas,monospace';x.fillStyle='rgba(143,166,216,.8)';
+    for(i=0;i<=14;i+=2){x.beginPath();x.moveTo(L,Y(i));x.lineTo(W-16,Y(i));x.stroke();x.textAlign='right';x.fillText(fmt(Math.pow(2,i)),L-8,Y(i)+6)}
+    x.textAlign='center';for(i=10;i<=60;i+=10)x.fillText(i,X(i),Ht-16);
+    x.fillStyle='rgba(111,247,232,.55)';PN.pts.forEach(function(q){x.beginPath();x.arc(X(q[0])+(q[1]*7.3%1-.5)*10,Y(Math.min(14,q[1])),3.2,0,6.2832);x.fill()});
+    if(slope!==null){x.strokeStyle='#ff8fd0';x.lineWidth=3;x.beginPath();x.moveTo(X(10),Y(icpt+slope*10));x.lineTo(X(60),Y(icpt+slope*60));x.stroke()}
+    $('pnV').textContent=slope===null?'Deliberating':slope>0.02?'P ≠ NP*':'P = NP*';
+    $('pnD').textContent=slope===null?'Gathering evidence.':slope>0.02?fmt(PN.total)+' puzzles solved. The effort doubles with every '+fmt(1/slope,1)+' extra variables.':fmt(PN.total)+' puzzles solved, and the effort is not growing. Telephone someone.';
+  }
+
+  /* Riemann hypothesis: the Riemann-Siegel Z function; its sign changes are zeros on the critical line */
+  var RH={t:10,zeros:0,tr:[],c:$('rh')};RH.x=RH.c.getContext('2d');
+  function rsTheta(t){return t/2*Math.log(t/6.283185307)-t/2-Math.PI/8+1/(48*t)+7/(5760*t*t*t)}
+  function rsZ(t){var a=Math.sqrt(t/6.283185307),N=Math.floor(a),q=a-N,th=rsTheta(t),sm=0,n,c=Math.cos(6.283185307*q);
+    for(n=1;n<=N;n++)sm+=Math.cos(th-t*Math.log(n))/Math.sqrt(n);
+    return 2*sm+(N%2?1:-1)*Math.pow(t/6.283185307,-.25)*(Math.abs(c)<1e-9?0.38:Math.cos(6.283185307*(q*q-q-1/16))/c)}
+  RH.prev=rsZ(10);
+  function rhTick(){
+    for(var k=0;k<5;k++){RH.t+=0.02;var z=rsZ(RH.t),hit=z*RH.prev<0;if(hit){RH.zeros++;RH.last=RH.t}RH.prev=z;RH.tr.push([z,hit]);if(RH.tr.length>500)RH.tr.shift()}
+    var c=RH.c,x=RH.x,W=c.width,Ht=c.height,i;
+    if(!reduce){opsAxes(c,x);x.beginPath();x.moveTo(0,Ht/2);x.lineTo(W,Ht/2);x.stroke();
+      x.strokeStyle='#7aa8ff';x.lineWidth=2.5;x.beginPath();
+      for(i=0;i<RH.tr.length;i++){var px=i/500*W,py=Ht/2-Math.max(-1,Math.min(1,RH.tr[i][0]/6))*(Ht/2-12);if(i)x.lineTo(px,py);else x.moveTo(px,py)}
+      x.stroke();x.fillStyle='#ffd36f';
+      for(i=0;i<RH.tr.length;i++)if(RH.tr[i][1]){x.beginPath();x.arc(i/500*W,Ht/2,6,0,6.2832);x.fill()}}
+    var want=rsTheta(RH.t)/Math.PI+1;
+    $('rhV').textContent='True*';
+    $('rhD').textContent=fmt(RH.zeros)+' zeros found on the line up to height '+fmt(RH.t,1)+'. The counting formula expects about '+fmt(want,1)+' in total.';
+    if(RH.t>3000){RH.t=10;RH.zeros=0;RH.tr=[];RH.prev=rsZ(10)}
+  }
+
+  /* Collatz: random 60-digit numbers, followed all the way down */
+  var CZ={n:0,c:$('cz')};CZ.x=CZ.c.getContext('2d');
+  function czTick(){
+    if(typeof BigInt!=='function'){$('czV').textContent='–';$('czD').textContent='This browser cannot count that high.';return}
+    var d='',i;d+=1+Math.floor(Math.random()*9);for(i=1;i<60;i++)d+=Math.floor(Math.random()*10);
+    var v=BigInt(d),one=BigInt(1),two=BigInt(2),three=BigInt(3),steps=0,path=[],peak=60;
+    while(v!==one&&steps<20000){v=(v%two===BigInt(0))?v/two:three*v+one;steps++;if(steps%4===0){var len=v.toString().length;path.push(len);if(len>peak)peak=len}}
+    var ok=v===one;CZ.n++;if(!ok)CZ.bad=(CZ.bad||0)+1;
+    var c=CZ.c,x=CZ.x,W=c.width,Ht=c.height;opsAxes(c,x);
+    for(i=0;i<=60;i+=20){var gy=Ht-14-i/66*(Ht-28);x.beginPath();x.moveTo(0,gy);x.lineTo(W,gy);x.stroke()}
+    x.strokeStyle='#c28bff';x.lineWidth=2.5;x.beginPath();
+    path.forEach(function(l,j){var px=j/(path.length-1||1)*W,py=Ht-14-l/66*(Ht-28);if(j)x.lineTo(px,py);else x.moveTo(px,py)});x.stroke();
+    $('czV').textContent=CZ.bad?'False*':'True*';
+    $('czD').textContent=fmt(CZ.n)+' numbers tested, '+fmt(CZ.bad||0)+' counter-examples. The latest reached 1 in '+fmt(steps)+' steps.';
+    $('czN').textContent=d.replace(/(\d)(?=(\d{3})+$)/g,'$1 ');
+  }
+
+  /* ---------- Astley v. Earth, Wind & Fire: view counts of the two official videos ---------- */
+  var YT={vids:[['dQw4w9WgXcQ','Rick Astley, “Never Gonna Give You Up”','#ff8fd0'],['Gs069dndIYk','Earth, Wind & Fire, “September”','#ffd36f']],first:null,t0:0,now:null};
+  function loadYt(){
+    Promise.all(YT.vids.map(function(v){return getJSON('https://returnyoutubedislikeapi.com/votes?videoId='+v[0])})).then(function(r){
+      if(!(r[0].viewCount>0&&r[1].viewCount>0))throw new Error('empty');
+      YT.now=r;if(!YT.first){YT.first=r;YT.t0=Date.now()}renderYt();
+    }).catch(function(){if(!YT.now)$('ytBars').innerHTML='<span class="nosig">no signal</span>'});
+  }
+  function renderYt(){
+    var r=YT.now,mx=Math.max(r[0].viewCount,r[1].viewCount),ml=Math.max(r[0].likes,r[1].likes);
+    $('ytBars').innerHTML=YT.vids.map(function(v,i){
+      return '<div class="ytrow"><div class="lab"><span>'+esc(v[1])+'</span><b>'+fmt(r[i].viewCount)+' views</b></div><div class="ytbar" style="width:'+(r[i].viewCount/mx*100).toFixed(2)+'%;background:'+v[2]+'"></div>'+
+        '<div class="lab" style="margin-top:6px"><span>likes</span><b>'+fmt(r[i].likes)+'</b></div><div class="ytbar" style="height:8px;opacity:.55;width:'+(r[i].likes/ml*100).toFixed(2)+'%;background:'+v[2]+'"></div></div>'}).join('');
+    var lead=r[0].viewCount-r[1].viewCount,g0=r[0].viewCount-YT.first[0].viewCount,g1=r[1].viewCount-YT.first[1].viewCount,days=(Date.now()-YT.t0)/864e5;
+    $('ytLead').textContent=fmt(lead);
+    $('ytRatio').textContent=(r[0].viewCount/r[1].viewCount).toFixed(3);
+    $('ytGain').textContent='+'+fmt(g0)+' / +'+fmt(g1);
+    $('ytCatch').textContent=(g0===0&&g1===0)?'not yet':(lead>0&&g1>g0)?'in '+fmt(lead/((g1-g0)/days)/365.25,1)+' years':lead>0?'never':'already has';
+  }
 
   /* ---------- the firehose: three real-time streams ---------- */
   var H={w:{n:0,t:[],bots:0,wikis:{},rocks:0},b:{n:0,t:[],btc:0},s:{n:0,t:[]},up:{w:false,b:false,s:false}},t0=Date.now();
@@ -1223,7 +1367,7 @@
   log('SYSTEM','correlation centre online, nine feeds requested');
   openWiki();openBitcoin();openBluesky();requestAnimationFrame(drawRain);
   loadGallery();loadLive();loadCrew();setInterval(loadLive,10*60*1000);
-  buildWeb();requestAnimationFrame(drawWeb);requestAnimationFrame(drawAds);adsNumbers();tbInit();tbNumbers();if(!reduce)requestAnimationFrame(drawTb);setInterval(function(){var k=Object.keys(N).filter(function(x){return N[x].parent&&N[x].parent!=='core'&&N[x].parent!=='WIRE'});if(k.length)spark(k[Math.floor(Math.random()*k.length)])},900);
+  buildWeb();requestAnimationFrame(drawWeb);requestAnimationFrame(drawAds);adsNumbers();pnTick();rhTick();czTick();setInterval(pnTick,reduce?2000:350);setInterval(rhTick,reduce?1000:50);setInterval(czTick,reduce?6000:1800);loadYt();setInterval(loadYt,60000);tbInit();tbNumbers();if(!reduce)requestAnimationFrame(drawTb);setInterval(function(){var k=Object.keys(N).filter(function(x){return N[x].parent&&N[x].parent!=='core'&&N[x].parent!=='WIRE'});if(k.length)spark(k[Math.floor(Math.random()*k.length)])},900);
   loadTW();loadTWRail();setInterval(loadTW,10*60*1000);setInterval(loadTWRail,60*1000);
   loadGrid();loadNeos();loadFreq();loadSun();loadQuakes();loadRail();
   setInterval(loadGrid,5*60*1000);setInterval(loadFreq,30*1000);setInterval(loadSun,10*60*1000);setInterval(loadQuakes,2*60*1000);setInterval(loadRail,60*1000);
