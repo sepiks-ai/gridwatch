@@ -111,7 +111,7 @@
   .alien{display:grid;gap:16px}
   .adswrap{display:grid;grid-template-columns:minmax(280px,520px) 1fr;gap:24px;align-items:center}
   @media (max-width:980px){.adswrap{grid-template-columns:1fr}}
-  canvas#ads{width:100%;aspect-ratio:1;display:block}
+  canvas#ads,canvas#tb{width:100%;aspect-ratio:1;display:block}
   .eq{font:500 15px/1.7 var(--mono);color:var(--c1);margin:10px 0 2px;white-space:nowrap;overflow-x:auto}
   canvas#web{width:100%;height:560px;display:block;border-radius:10px;background:radial-gradient(900px 420px at 50% 50%,rgba(40,70,190,.22),rgba(2,6,23,.75))}
   @media (max-width:760px){canvas#web{height:420px}}
@@ -187,6 +187,26 @@
             <tbody id="adsRows"></tbody>
           </table>
           <div class="cap">The disc is a cartoon slice of anti-de Sitter space; the dashboard lives on its rim. Each bright arc is the shortest path through the interior between two feeds, and its length gives their entanglement entropy (Ryu and Takayanagi, 2006). The particles really would all swing back together: in this geometry every orbit has the same period. The formulae are the real ones, though the entropy one assumes there is no black hole in the way. Applying any of it to trains is our own contribution.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel wide" aria-labelledby="hTb">
+      <h2 id="hTb">The three-body problem <span>solved, approximately</span></h2>
+      <div class="adswrap">
+        <canvas id="tb" width="1100" height="1100" role="img" aria-label="Three bodies orbiting one another under gravity, leaving coloured trails. Their masses are set by the share of wind, gas and nuclear in the grid."></canvas>
+        <div>
+          <div class="assess" style="grid-template-columns:repeat(2,1fr)">
+            <div class="stat"><div class="k">Status</div><div class="v" id="tbStatus">&ndash;</div><div class="d" id="tbNote">&nbsp;</div></div>
+            <div class="stat"><div class="k">Universes attempted</div><div class="v" id="tbN">&ndash;</div><div class="d">We start again whenever a body is flung out of the frame, or the grid changes its mind.</div></div>
+            <div class="stat"><div class="k">Energy error</div><div class="v" id="tbE">&ndash;</div><div class="d">Energy should be conserved exactly. This is how far ours has wandered, which is the size of the approximation.</div></div>
+            <div class="stat"><div class="k">Distance to the universe next door</div><div class="v" id="tbD">&ndash;</div><div class="d">A second copy runs unseen, identical except that one body began a billionth of a unit to the left.</div></div>
+          </div>
+          <table>
+            <thead><tr><th>Body</th><th class="n">Share of the grid</th><th class="n">Mass</th></tr></thead>
+            <tbody id="tbRows"></tbody>
+          </table>
+          <div class="cap">There is no usable formula for three bodies under gravity, so we do what everyone does: take very small steps (0.002 time units at most, shorter when two bodies come close, with gravity softened at point-blank range so nothing divides by zero) and hope. With equal masses the bodies would chase one another round a figure of eight for ever, a genuine solution found in 1993. We instead weigh them by the share of wind, gas and nuclear in the grid, so they do not.</div>
         </div>
       </div>
     </section>
@@ -354,6 +374,7 @@
     Night sky photographs: the <a href="https://images.nasa.gov/" rel="noopener">NASA Image and Video Library</a>. Live images: NASA SDO, ESA/NASA SOHO and NOAA.
     People in space: a community-maintained list.
     Holography: J. Maldacena, "The Large N Limit of Superconformal Field Theories and Supergravity" (1997); S. Ryu and T. Takayanagi (2006). Neither is responsible.
+    Three bodies: the figure-of-eight orbit was found numerically by C. Moore (1993) and proved to exist by A. Chenciner and R. Montgomery (2000).
     Tunbridge Wells weather and air quality: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>. Local facts: Wikipedia, Visit Tunbridge Wells, KentOnline and the V&amp;A.
     Firehose: <a href="https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams" rel="noopener">Wikimedia EventStreams</a>, the Blockchain.com unconfirmed-transaction socket and the Bluesky Jetstream (counts only, no post content is shown).
     Trains: National Rail live departures via <a href="https://huxley2.azurewebsites.net/" rel="noopener">Huxley 2</a>, an unofficial community service that may not always answer.
@@ -810,6 +831,64 @@
     if(!reduce)requestAnimationFrame(drawAds);
   }
 
+
+  /* ---------- three bodies: leapfrog integration, masses from the generation mix ---------- */
+  var tc=$('tb'),tx=tc.getContext('2d'),TB={n:0,f:0},SOFT=0.02,TDT=0.002;
+  var TBN=[['WIND','wind','#6ff7e8'],['GAS','gas','#ff8fd0'],['NUCLEAR','nuclear','#ffd36f']];
+  function tbShare(){var m=state.mix;if(!m||!m.generationmix)return null;
+    return TBN.map(function(b){var r=m.generationmix.filter(function(x){return x.fuel===b[1]})[0];return r?r.perc:0})}
+  function tbAcc(p,m){var a=[0,0,0,0,0,0],i,j,rm=1e9;
+    for(i=0;i<3;i++)for(j=i+1;j<3;j++){var dx=p[2*j]-p[2*i],dy=p[2*j+1]-p[2*i+1],r2=dx*dx+dy*dy+SOFT*SOFT,k=1/(r2*Math.sqrt(r2));if(r2<rm)rm=r2;
+      a[2*i]+=m[j]*dx*k;a[2*i+1]+=m[j]*dy*k;a[2*j]-=m[i]*dx*k;a[2*j+1]-=m[i]*dy*k}
+    a.rm=Math.sqrt(rm);return a}
+  function tbStep(p,v,m,dt){var a=tbAcc(p,m),i;                 /* shorter steps when two bodies are close */
+    if(dt==null)dt=TDT*Math.min(1,Math.pow(a.rm/0.5,1.5));
+    for(i=0;i<6;i++){v[i]+=a[i]*dt/2;p[i]+=v[i]*dt}a=tbAcc(p,m);for(i=0;i<6;i++)v[i]+=a[i]*dt/2;return dt}
+  function tbEnergy(p,v,m){var e=0,i,j;for(i=0;i<3;i++)e+=.5*m[i]*(v[2*i]*v[2*i]+v[2*i+1]*v[2*i+1]);
+    for(i=0;i<3;i++)for(j=i+1;j<3;j++){var dx=p[2*j]-p[2*i],dy=p[2*j+1]-p[2*i+1];e-=m[i]*m[j]/Math.sqrt(dx*dx+dy*dy+SOFT*SOFT)}
+    return e}
+  function tbInit(){
+    var sh=tbShare(),m=sh?sh.map(function(x){return 1+x/100}):[1,1,1],i;
+    /* the figure-of-eight starting positions and velocities (Chenciner and Montgomery) */
+    var p=[-0.97000436,0.24308753,0.97000436,-0.24308753,0,0],v=[0.466203685,0.43236573,0.466203685,0.43236573,-0.93240737,-0.86473146];
+    var M=m[0]+m[1]+m[2],cx=0,cy=0,vx=0,vy=0;
+    for(i=0;i<3;i++){cx+=m[i]*p[2*i];cy+=m[i]*p[2*i+1];vx+=m[i]*v[2*i];vy+=m[i]*v[2*i+1]}
+    for(i=0;i<3;i++){p[2*i]-=cx/M;p[2*i+1]-=cy/M;v[2*i]-=vx/M;v[2*i+1]-=vy/M}   /* keep the centre of mass still */
+    TB.m=m;TB.sh=sh;TB.p=p;TB.v=v;TB.q=p.slice();TB.q[0]-=1e-9;TB.w=v.slice();TB.t=0;TB.E0=tbEnergy(p,v,m);TB.n++;TB.key=sh?sh.join():'none';
+    tx.clearRect(0,0,tc.width,tc.height);
+  }
+  function tbNumbers(){
+    var d=0,i;for(i=0;i<6;i++)d+=(TB.p[i]-TB.q[i])*(TB.p[i]-TB.q[i]);d=Math.sqrt(d);
+    var err=Math.abs((tbEnergy(TB.p,TB.v,TB.m)-TB.E0)/TB.E0);
+    $('tbStatus').textContent='Solved*';
+    $('tbNote').textContent=TB.sh?'*Approximately, and only up to time '+fmt(TB.t,1)+'.':'*No signal from the grid, so the masses are equal and the figure of eight holds.';
+    $('tbN').textContent=fmt(TB.n);
+    $('tbE').textContent=err<1e-12?'< 1e-12':err.toExponential(1);
+    $('tbD').textContent=d>1?'parted':d.toExponential(1);
+    $('tbRows').innerHTML=TBN.map(function(b,i){return '<tr><td style="color:'+b[2]+'">'+b[0]+'</td><td class="n">'+(TB.sh?fmt(TB.sh[i],1)+'%':'<span class="nosig">no signal</span>')+'</td><td class="n">'+TB.m[i].toFixed(3)+'</td></tr>'}).join('');
+  }
+  function tbFrame(steps,fade){
+    var W=tc.width,S=W/7,i,k,out=false;
+    if(fade){tx.globalCompositeOperation='destination-out';tx.fillStyle='rgba(0,0,0,.014)';tx.fillRect(0,0,W,W)}
+    tx.globalCompositeOperation='lighter';
+    for(k=0;k<steps;k++){var dt=tbStep(TB.p,TB.v,TB.m);tbStep(TB.q,TB.w,TB.m,dt);TB.t+=dt;
+      if(k%4===0)for(i=0;i<3;i++){tx.fillStyle=TBN[i][2];tx.globalAlpha=.55;tx.fillRect(W/2+TB.p[2*i]*S-1.5,W/2-TB.p[2*i+1]*S-1.5,3,3)}}
+    tx.globalAlpha=1;tx.globalCompositeOperation='source-over';
+    for(i=0;i<3;i++){var x=W/2+TB.p[2*i]*S,y=W/2-TB.p[2*i+1]*S,r=7+TB.m[i]*5;
+      if(Math.abs(TB.p[2*i])>3.4||Math.abs(TB.p[2*i+1])>3.4)out=true;
+      tx.fillStyle=TBN[i][2];tx.shadowColor=TBN[i][2];tx.shadowBlur=14;tx.beginPath();tx.arc(x,y,r*.6,0,6.2832);tx.fill();tx.shadowBlur=0}
+    tx.globalCompositeOperation='source-over';
+    return out;
+  }
+  function drawTb(){
+    var sh=tbShare();
+    if((sh?sh.join():'none')!==TB.key)tbInit();
+    if(tbFrame(10,true)||TB.t>240)tbInit();
+    if(++TB.f%20===0)tbNumbers();
+    requestAnimationFrame(drawTb);
+  }
+  function tbStill(){tbInit();tbFrame(4000,false);tbNumbers()}        /* reduced motion: one finished picture */
+
   /* ---------- the firehose: three real-time streams ---------- */
   var H={w:{n:0,t:[],bots:0,wikis:{},rocks:0},b:{n:0,t:[],btc:0},s:{n:0,t:[]},up:{w:false,b:false,s:false}},t0=Date.now();
   var rc2=$('rain'),r2=rc2.getContext('2d'),drops=[],LCOL={w:'#6ff7e8',b:'#ffd36f',s:'#7aa8ff'},lastFeed=0;
@@ -1069,7 +1148,7 @@
     t.push('ASTEROIDS STRIKING THE GRID: 0','CORRELATION BETWEEN SKY AND SOCKET: NONE DETECTED','PLEASE CONTINUE TO USE ELECTRICITY RESPONSIBLY');
     $('tick').textContent=t.join('  ·  ')+'  ·  ';
   }
-  function render(){renderGrid();renderNeos();renderFreq();renderSun();renderQuakes();renderRail();renderUfo();renderTW();renderAssess();buildWeb();if(reduce)drawAds();Object.keys(N).forEach(function(k){if(N[k].parent&&N[k].parent!=='core'&&N[k].parent!=='WIRE'&&Math.random()<.5)spark(k)});if(reduce)drawWeb();setLanes();logState();if(reduce){drawRadar();drawFlow(0);drawWave(0);drawGlobe(0)}}
+  function render(){renderGrid();renderNeos();renderFreq();renderSun();renderQuakes();renderRail();renderUfo();renderTW();renderAssess();buildWeb();if(reduce){drawAds();tbStill()}Object.keys(N).forEach(function(k){if(N[k].parent&&N[k].parent!=='core'&&N[k].parent!=='WIRE'&&Math.random()<.5)spark(k)});if(reduce)drawWeb();setLanes();logState();if(reduce){drawRadar();drawFlow(0);drawWave(0);drawGlobe(0)}}
 
   /* ---------- iridescent flecks ---------- */
   var fc=$('flecks'),fx=fc.getContext('2d'),fl=[],DPR=Math.min(2,window.devicePixelRatio||1);
@@ -1095,7 +1174,7 @@
   log('SYSTEM','correlation centre online, nine feeds requested');
   openWiki();openBitcoin();openBluesky();requestAnimationFrame(drawRain);
   loadGallery();loadLive();loadCrew();setInterval(loadLive,10*60*1000);
-  buildWeb();requestAnimationFrame(drawWeb);requestAnimationFrame(drawAds);adsNumbers();setInterval(function(){var k=Object.keys(N).filter(function(x){return N[x].parent&&N[x].parent!=='core'&&N[x].parent!=='WIRE'});if(k.length)spark(k[Math.floor(Math.random()*k.length)])},900);
+  buildWeb();requestAnimationFrame(drawWeb);requestAnimationFrame(drawAds);adsNumbers();tbInit();tbNumbers();if(!reduce)requestAnimationFrame(drawTb);setInterval(function(){var k=Object.keys(N).filter(function(x){return N[x].parent&&N[x].parent!=='core'&&N[x].parent!=='WIRE'});if(k.length)spark(k[Math.floor(Math.random()*k.length)])},900);
   loadTW();loadTWRail();setInterval(loadTW,10*60*1000);setInterval(loadTWRail,60*1000);
   loadGrid();loadNeos();loadFreq();loadSun();loadQuakes();loadRail();
   setInterval(loadGrid,5*60*1000);setInterval(loadFreq,30*1000);setInterval(loadSun,10*60*1000);setInterval(loadQuakes,2*60*1000);setInterval(loadRail,60*1000);
